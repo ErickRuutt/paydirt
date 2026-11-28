@@ -147,11 +147,14 @@ function zoningFindings(c, project, d) {
 }
 
 // ---------- 4. Does it pencil? (what we hold today) ----------
-function demandFinding(c, d) {
+function demandFinding(c, d, project) {
+  // The level this project ranks by, when it ranks by nearby households and we hold a count for it.
+  const level = project?.spec?.preferences?.find((p) => p.field === 'hh200k_10mi')?.params?.income ?? 200;
+  const byLevel = level !== 200 && c.hh_income_10mi ? (typeof c.hh_income_10mi === 'string' ? JSON.parse(c.hh_income_10mi) : c.hh_income_10mi)[level] : null;
   if (c.hh200k_10mi == null) return unknown('demand', 'Demand nearby', `Census income data isn't loaded for ${countyName(c)} yet.`, null);
   return {
     key: 'demand', label: 'Demand nearby', verdict: c.hh200k_10mi >= 60000 ? 'favorable' : c.hh200k_10mi >= 30000 ? 'neutral' : 'unfavorable', basis: 'known',
-    finding: `${Math.round(c.hh200k_10mi).toLocaleString('en-US')} households earning $200k+ within 10 miles${c.share200k_10mi != null ? ` (${Math.round(c.share200k_10mi * 100)}% of households)` : ''}${c.kids_share_10mi != null ? `; ${Math.round(c.kids_share_10mi * 100)}% have children` : ''}.`,
+    finding: `${byLevel != null ? `${Math.round(byLevel).toLocaleString('en-US')} households earning $${level}k+ within 10 miles, ` : ''}${Math.round(c.hh200k_10mi).toLocaleString('en-US')} households earning $200k+ within 10 miles${c.share200k_10mi != null ? ` (${Math.round(c.share200k_10mi * 100)}% of households)` : ''}${c.kids_share_10mi != null ? `; ${Math.round(c.kids_share_10mi * 100)}% have children` : ''}.`,
     sources: [{ ...ACS, asOf: d.acs }],
   };
 }
@@ -191,7 +194,7 @@ export async function fitStatement(project, c) {
       unknown('community', 'Community appetite', 'Not assessed yet: public comment and appeals on similar projects.', null),
     ] },
     { key: 'market', title: 'Does it pencil?', findings: [
-      demandFinding(c, d), landCostFinding(c, d),
+      demandFinding(c, d, project), landCostFinding(c, d),
       unknown('competition', 'Competition', 'Not assessed yet: similar facilities nearby and ones in permitting.', null),
       unknown('incentives', 'Tax incentives', 'Not assessed yet: Opportunity Zones and state or local programs.', null),
     ] },

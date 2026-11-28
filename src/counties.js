@@ -68,6 +68,8 @@ function statewide(fips) {
 }
 
 export const countyOf = (fips) => COUNTIES[fips] ?? statewide(fips);
+// Every county Paydirt can name today (Washington's 39), in alphabetical order.
+export const allCounties = () => Object.entries(WA_NAMES).map(([code, name]) => ({ fips: `53${code}`, name: `${name} County`, state: 'WA' })).sort((x, y) => x.name.localeCompare(y.name));
 // Can Paydirt load (or has it loaded) this county without anyone building anything?
 export const isLoadable = (fips) => { const c = countyOf(fips); return Boolean(c?.load || c?.loadedByScript); };
 // "Pierce County, WA" → '53053' (Washington only; other states have no source yet).

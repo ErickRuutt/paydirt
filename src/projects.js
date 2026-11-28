@@ -163,7 +163,7 @@ export async function orgSaved(orgUid, limit = 200) {
 
 // ---------- Candidates scored for a project ----------
 const LIST_COLS = `c.pin, c.property_uid, c.address, c.address_near, c.county_fips, c.city, c.postal_city, c.acres, c.zoning, c.sports_verdict, c.present_use,
-  c.years_held, c.signals, c.hh200k_10mi, c.share200k_10mi, c.land_value, c.lat, c.lng, c.tags, c.businesses, c.owner_type,
+  c.years_held, c.signals, c.hh200k_10mi, c.hh_income_10mi, c.share200k_10mi, c.land_value, c.lat, c.lng, c.tags, c.businesses, c.owner_type,
   c.out_of_state, c.absentee`;
 
 // filters: ad-hoc narrowing from the map/list (not saved to the project).

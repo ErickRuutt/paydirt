@@ -11,15 +11,37 @@
     ['zoning.sports_facility', 'Zoning that allows it outright', 'A building permit beats a hearing.', 'sports'],
     ['acres', 'Closest to your ideal size', 'Sites in the size range you set rank above near misses.'],
     ['land_value_per_acre', 'Lower assessed land value', 'A rough guide to price; it is not an asking price.'],
-    ['hh200k_10mi', 'More households earning $200k+ within 10 miles', 'For projects that depend on nearby families with money to spend.'],
+    ['hh200k_10mi', 'More households nearby at an income you choose', 'For projects that depend on nearby households with money to spend. Set the income below.'],
     ['owner_signals', 'Owners who may be open to selling', 'Long-held, inherited or absentee-owned land. Off-market outreach.'],
   ];
-  const st = { step: 0, use: null, useText: '', brief: '', places: [], min: '', max: '', vacant: false, zoning: 'any', juris: 'any', rank: new Set(['vacancy']), extraReqs: [], extraPrefs: [], name: '' };
-  let seq = 0;
+  // What people build. Nothing is picked for you; "sports" is the one use with zoning answers so far.
+  const USES = [
+    ['multifamily', 'Multifamily housing', 'multifamily housing'],
+    ['homes', 'Single-family homes or a subdivision', 'single-family homes'],
+    ['hotel', 'Hotel or lodging', 'a hotel'],
+    ['retail', 'Retail, a plaza or a shopping center', 'a retail center'],
+    ['commercial', 'Office or commercial space', 'commercial space'],
+    ['mixed', 'Mixed-use (housing over shops)', 'a mixed-use building'],
+    ['industrial', 'Industrial or warehouse', 'a warehouse'],
+    ['storage', 'Self-storage', 'self-storage'],
+    ['gas', 'Gas station or convenience store', 'a gas station'],
+    ['garage', 'Parking garage or lot', 'a parking garage'],
+    ['sports', 'Sports facility', 'a sports facility'],
+    ['farm', 'Farm or agricultural use', 'a farm'],
+    ['other', 'Something else…', ''],
+  ];
+  const USE_NOTE = {
+    sports: 'Paydirt has zoning answers for this use in King County and its larger cities, and can read other places’ codes on request.',
+    rest: 'Paydirt will find and rank the land. Zoning answers for this use are not read yet; each site shows its zone so you can check.',
+  };
+  const INCOMES = [50, 75, 100, 125, 150, 200]; // thousands of dollars: the levels the Census counts allow
+  const st = { income: 100, step: 0, use: '', useText: '', brief: '', places: [], min: '', max: '', vacant: false, zoning: 'any', juris: 'any', rank: new Set(['vacancy']), extraReqs: [], extraPrefs: [], name: '' };
+  let seq = 0, counties = null; // every county Paydirt can name, with how many sites are loaded in each
 
   const say = (t, err) => { $('startMsg').className = err ? 'msg err' : 'msg'; $('startMsg').textContent = t ?? ''; };
   const n = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
-  const useLabel = () => (st.use === 'sports' ? 'a sports facility' : st.useText.trim() || 'your project');
+  const useLabel = () => (st.use === 'other' ? st.useText.trim() : USES.find((u) => u[0] === st.use)?.[2]) || 'your project';
+  const useNote = () => (!st.use ? '' : st.use === 'sports' ? USE_NOTE.sports : USE_NOTE.rest);
   const areas = () => st.places.filter((p) => p.fips).map((p) => ({ county_fips: p.fips, place: p.whole ? null : p.place }));
 
   // The steps as one spec, in the same shape the map's filters save.
@@ -31,28 +53,42 @@
     if (st.juris !== 'any') req.push({ field: 'jurisdiction', value: [st.juris], why: st.juris === 'city' ? 'Inside a city only.' : 'Unincorporated county land only.' });
     if (withAreas && st.places.length) req.push({ field: 'area', value: st.places.map((p) => p.asked), why: 'Places you chose when setting up the project.' });
     const picks = [...st.rank].filter((f) => f !== 'zoning.sports_facility' || st.use === 'sports');
-    for (const f of picks) pref.push({ field: f, weight: Math.round(100 / picks.length), ...(f === 'acres' && n(st.min) != null ? { params: { min: n(st.min), max: n(st.max) ?? 1000 } } : {}), why: RANKS.find((r) => r[0] === f)[2] });
-    const pending = st.use === 'other' && st.useText.trim() ? [{ key: 'other_use_zoning', value: `zoning that allows ${st.useText.trim()}` }] : [];
+    for (const f of picks) pref.push({ field: f, weight: Math.round(100 / picks.length), ...(f === 'acres' && n(st.min) != null ? { params: { min: n(st.min), max: n(st.max) ?? 1000 } } : {}), ...(f === 'hh200k_10mi' ? { params: { income: st.income } } : {}), why: RANKS.find((r) => r[0] === f)[2] });
+    const pending = st.use && st.use !== 'sports' && useLabel() !== 'your project' ? [{ key: 'other_use_zoning', value: `zoning that allows ${useLabel()}` }] : [];
     return { requirements: req, preferences: pref, pending };
   }
+
+  // The income level for the nearby-households ranking: six stops, because that is what the Census brackets give.
+  const incomeText = () => `Rank by households earning $${st.income.toLocaleString()},000 or more within 10 miles`;
+  const incomeSlider = () => `<div class="wizSlide">
+      <label for="incomeIn" id="incomeOut">${incomeText()}</label>
+      <input id="incomeIn" type="range" min="0" max="${INCOMES.length - 1}" step="1" value="${INCOMES.indexOf(st.income)}" list="incomeTicks" aria-valuetext="$${st.income},000">
+      <datalist id="incomeTicks">${INCOMES.map((k, i) => `<option value="${i}" label="$${k}k"></option>`).join('')}</datalist>
+      <div class="wizTicks" aria-hidden="true">${INCOMES.map((k) => `<span>$${k}k</span>`).join('')}</div>
+    </div>`;
 
   // ---------- Steps ----------
   const opt = (name, value, cur, title, sub) => `<label class="wizOpt"><input type="${name === 'rank' ? 'checkbox' : 'radio'}" name="${name}" value="${esc(value)}" ${cur ? 'checked' : ''}><span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`;
   const VIEWS = [
     () => `<h2 class="wizQ">What are you building?</h2>
-      <div class="wizOpts">
-        ${opt('use', 'sports', st.use === 'sports', 'A sports facility', 'Indoor courts or turf plus outdoor fields. Paydirt has zoning answers for this use in King County and its larger cities, and can read other places’ codes on request.')}
-        ${opt('use', 'other', st.use === 'other', 'Something else', 'Paydirt will find and rank the land. Zoning answers for your use are not read yet; each site shows its zone so you can check.')}
-      </div>
-      <label id="useTextRow" ${st.use === 'other' ? '' : 'hidden'}>What is it? <input id="useText" type="text" maxlength="120" value="${esc(st.useText)}" placeholder="e.g. a farm stay with a house, a 40-unit townhome community"></label>
+      <label>Type of project <select id="useSel" name="use">
+        <option value="">Choose one…</option>
+        ${USES.map(([k, t]) => `<option value="${k}" ${st.use === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+      </select></label>
+      <label id="useTextRow" ${st.use === 'other' ? '' : 'hidden'}>What is it? <input id="useText" type="text" maxlength="120" value="${esc(st.useText)}" placeholder="e.g. a farm stay with a house, a car wash, a school"></label>
+      <p id="useNote" class="muted small">${esc(useNote())}</p>
       <details class="wizBrief"><summary>Or paste a brief and let Paydirt fill in the steps</summary>
         <textarea id="startText" rows="4" placeholder="Paste your notes: what it is, how much land, where, what matters.">${esc(st.brief)}</textarea>
         <div class="startActions"><button id="startGo" type="button" class="secondary">Fill in the steps from this</button>
           <label class="fileLink"><input id="startFile" type="file" accept=".md,.markdown,.txt,text/plain,text/markdown"> or upload a file</label></div>
       </details>`,
     () => `<h2 class="wizQ">Where should Paydirt look?</h2>
-      <p class="muted">Name a town, city or county. Paydirt tells you whether its land is loaded, and what it costs to unlock if not. Add as many as you like, or none to search everywhere already loaded.</p>
-      <form id="placeForm" class="wizPlace"><input id="placeIn" type="text" maxlength="120" placeholder="e.g. Gig Harbor, or Kitsap County" aria-label="Town, city or county"><button type="submit" class="secondary" id="placeAdd">Add</button></form>
+      <p class="muted">Pick one county or several. Paydirt tells you whether each is loaded, and what it costs to unlock if not. Pick none to search everywhere already loaded.</p>
+      <details class="wizDrop" id="countyDrop" ${st.dropOpen ? 'open' : ''}>
+        <summary>${countySummary()}</summary>
+        <div class="wizDropList">${counties ? counties.map((c) => `<label><input type="checkbox" name="county" value="${esc(c.name)}, ${esc(c.state)}" ${hasCounty(c) ? 'checked' : ''}><span>${esc(c.name)}</span><small>${c.sites ? `${c.sites.toLocaleString()} sites loaded` : 'Not loaded'}</small></label>`).join('') : '<p class="muted small">Loading counties…</p>'}</div>
+      </details>
+      <form id="placeForm" class="wizPlace"><input id="placeIn" type="text" maxlength="120" placeholder="Or name one town, e.g. Gig Harbor" aria-label="Town or city"><button type="submit" class="secondary" id="placeAdd">Add</button></form>
       <ul id="placeList" class="wizPlaces">${st.places.map(placeRow).join('')}</ul>`,
     () => `<h2 class="wizQ">How much land?</h2>
       <div class="row wizSize"><label>At least (acres) <input id="minAc" type="number" min="1" step="1" value="${esc(st.min)}"></label><label>At most (acres) <input id="maxAc" type="number" min="1" step="1" value="${esc(st.max)}"></label></div>
@@ -72,12 +108,24 @@
       <div id="loosen"></div>`,
     () => `<h2 class="wizQ">What should rank sites higher?</h2>
       <p class="muted">Pick up to three. These never hide a site; they decide the order.</p>
-      <div class="wizOpts">${RANKS.filter((r) => !r[3] || st.use === 'sports').map(([f, t, s]) => opt('rank', f, st.rank.has(f), t, s)).join('')}</div>
+      <div class="wizOpts">${RANKS.filter((r) => !r[3] || st.use === 'sports').map(([f, t, s]) => opt('rank', f, st.rank.has(f), t, s) + (f === 'hh200k_10mi' && st.rank.has(f) ? incomeSlider() : '')).join('')}</div>
       <div class="wizReview"><p class="lbl">Your project</p><ul id="reviewList"></ul>
         <div class="startCreate"><label>Project name <input id="startName" type="text" maxlength="120" value="${esc(st.name || defaultName())}"></label></div></div>`,
   ];
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const defaultName = () => `${cap(useLabel().replace(/^(a|an) /, ''))}${st.places.length ? ` · ${st.places.slice(0, 2).map((p) => p.place ?? p.asked).join(', ')}` : ''}`;
+
+  const hasCounty = (c) => st.places.some((p) => p.asked === `${c.name}, ${c.state}` || (p.whole && p.fips === c.fips));
+  function countySummary() {
+    const picked = (counties ?? []).filter(hasCounty);
+    return picked.length ? esc(picked.map((c) => c.name).join(', ')) : 'Choose counties';
+  }
+  // Loaded counties first, then the rest by name.
+  async function loadCounties() {
+    try { counties = (await api('/api/counties')).counties.sort((a, b) => (b.sites > 0) - (a.sites > 0) || a.name.localeCompare(b.name)); }
+    catch { counties = []; }
+    if (st.step === 1) paint();
+  }
 
   function placeRow(p, i) {
     let state = '<span class="muted">Checking…</span>';
@@ -103,19 +151,26 @@
     const b = $('wizBody');
     b.onchange = (e) => {
       const t = e.target;
-      if (t.name === 'use') { st.use = t.value; $('useTextRow').hidden = st.use !== 'other'; if (st.use === 'other') $('useText').focus(); }
+      if (t.name === 'use') { st.use = t.value; $('useTextRow').hidden = st.use !== 'other'; $('useNote').textContent = useNote(); say(''); if (st.use === 'other') $('useText').focus(); }
+      else if (t.name === 'county') {
+        if (t.checked) addPlace(t.value);
+        else { const c = counties.find((x) => `${x.name}, ${x.state}` === t.value); st.places = st.places.filter((p) => !(p.asked === t.value || (p.whole && p.fips === c?.fips))); paint(); }
+        return;
+      }
       else if (t.name === 'zoning') st.zoning = t.value;
       else if (t.name === 'juris') st.juris = t.value;
       else if (t.id === 'dbVacant') st.vacant = t.checked;
       else if (t.name === 'rank') {
         if (t.checked && st.rank.size >= 3) { t.checked = false; say('Three at most: untick one first.', true); return; }
         t.checked ? st.rank.add(t.value) : st.rank.delete(t.value); say('');
+        if (t.value === 'hh200k_10mi') { paint(); return; } // show or hide its income slider
       } else return;
       count();
     };
     b.oninput = (e) => {
       const t = e.target;
-      if (t.id === 'useText') st.useText = t.value;
+      if (t.id === 'incomeIn') { st.income = INCOMES[Number(t.value)]; $('incomeOut').textContent = incomeText(); t.setAttribute('aria-valuetext', `$${st.income},000`); }
+      else if (t.id === 'useText') st.useText = t.value;
       else if (t.id === 'startText') st.brief = t.value;
       else if (t.id === 'startName') st.name = t.value;
       else if (t.id === 'minAc' || t.id === 'maxAc') { st.min = $('minAc').value; st.max = $('maxAc').value; clearTimeout(wire.t); wire.t = setTimeout(count, 350); }
@@ -124,6 +179,7 @@
       const drop = e.target.closest('[data-drop]'); if (drop) { st.places.splice(Number(drop.dataset.drop), 1); paint(); return; }
       const band = e.target.closest('[data-band]'); if (band) { const [lo, hi] = band.dataset.band.split(','); st.min = lo; st.max = hi; paint(); }
     };
+    if ($('countyDrop')) $('countyDrop').ontoggle = (e) => { st.dropOpen = e.target.open; };
     if ($('placeForm')) $('placeForm').onsubmit = (e) => { e.preventDefault(); addPlace($('placeIn').value); };
     if ($('startGo')) $('startGo').onclick = fromBrief;
     if ($('startFile')) $('startFile').onchange = async (e) => {
@@ -159,6 +215,8 @@
       st.extraReqs = d.spec.requirements.filter((r) => !OWN.includes(r.field));
       st.extraPrefs = [];
       st.rank = new Set(d.spec.preferences.map((p) => p.field).filter((f) => RANKS.some((r) => r[0] === f)).slice(0, 3));
+      const inc = d.spec.preferences.find((p) => p.field === 'hh200k_10mi')?.params?.income;
+      if (INCOMES.includes(inc)) st.income = inc;
       const other = (d.spec.pending ?? []).find((x) => x.key === 'other_use_zoning');
       const sports = [...d.spec.requirements, ...d.spec.preferences].some((x) => x.field === 'zoning.sports_facility');
       st.use = sports ? 'sports' : 'other';
@@ -204,7 +262,7 @@
 
   // ---------- Moving between steps ----------
   function valid() {
-    if (st.step === 0 && !st.use) return 'Pick one to continue.';
+    if (st.step === 0 && !st.use) return 'Choose what you’re building to continue.';
     if (st.step === 0 && st.use === 'other' && st.useText.trim().length < 3) return 'Say what you’re building, in a few words.';
     if (st.step === 1 && st.places.some((p) => !p.stage && !p.error)) return 'Still checking a place: one moment.';
     if (st.step === 1 && st.places.some((p) => p.error)) return 'Remove the place Paydirt couldn’t find, or try another spelling.';
@@ -237,5 +295,5 @@
     } catch (err) { say(err.message, true); b.disabled = false; }
   });
 
-  paint();
+  paint(); loadCounties();
 })();

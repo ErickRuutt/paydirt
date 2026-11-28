@@ -77,7 +77,7 @@ window.paydirtCriteria = (() => {
         return out.join(', ') || ch.label;
       }
       case 'sell': return alongside ? 'more signs rank higher' : 'Likely to sell';
-      case 'families': return alongside ? 'more rank higher' : 'Families earning $200k+ nearby';
+      case 'families': return alongside ? 'more rank higher' : `Households earning $${p.hh200k_10mi?.income ?? 200}k+ nearby`;
       case 'price': return alongside ? 'cheaper ranks higher' : 'Lower land price';
     }
     return ch.label;
@@ -102,7 +102,7 @@ window.paydirtCriteria = (() => {
     const chipBtn = (ch) => {
       const t = describe(ch, catalog), name = SHORT[ch.key] ?? ch.label;
       const groupWord = t.group === 'must' ? 'Must have' : t.group === 'nice' ? 'Nice to have' : 'Not set';
-      const NICE_ONLY = { sell: 'signs of selling', families: '$200k+ households', zoning: 'permitted first', price: 'cheaper first' };
+      const NICE_ONLY = { sell: 'signs of selling', families: `$${ch.nice?.params?.hh200k_10mi?.income ?? 200}k+ households`, zoning: 'permitted first', price: 'cheaper first' };
       const value = t.group === 'unset' ? '' : t.group === 'nice' && NICE_ONLY[ch.key] ? NICE_ONLY[ch.key] : t.text.replace(/^Zoning: /, '').replace(/^In /, '');
       return `<button type="button" class="cchip ${t.group}" data-chip="${esc(ch.key)}" aria-haspopup="dialog" aria-label="${esc(`${ch.label}. ${groupWord}: ${[t.text, t.sub, t.level].filter(Boolean).join(', ')}`)}">`
         + `<span class="k">${esc(name)}</span>${value ? `<span class="v">${esc(value)}</span>` : ''}${t.group === 'nice' ? '<small>ranks only</small>' : ''}<span class="caret" aria-hidden="true">▾</span></button>`;

@@ -431,3 +431,7 @@ ALTER TABLE zoning_rules ADD COLUMN IF NOT EXISTS zone_name TEXT;
 ALTER TABLE zoning_rules ADD COLUMN IF NOT EXISTS basis TEXT NOT NULL DEFAULT 'confirmed';
 ALTER TABLE zoning_rules ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ;
 ALTER TABLE zoning_rules ADD COLUMN IF NOT EXISTS read_by TEXT;
+
+-- Households at or above each income level (JSON: {"50":n,"75":n,"100":n,"125":n,"150":n,"200":n}, thousands of dollars).
+ALTER TABLE block_groups ADD COLUMN IF NOT EXISTS hh_income TEXT;
+ALTER TABLE candidates ADD COLUMN IF NOT EXISTS hh_income_10mi TEXT;

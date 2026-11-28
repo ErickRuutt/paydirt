@@ -23,7 +23,7 @@ import { researchParcel, latestResearch, RESEARCH_CREDITS } from './research.js'
 import { readZoning, readingStatus } from './zoningReader.js';
 import { draftAdvice } from './advice.js';
 import { countyOf } from './counties.js';
-import { coverage, listRequests, requestArea, AREA_KINDS, AREA_STATUSES } from './areas.js';
+import { coverage, countyList, listRequests, requestArea, AREA_KINDS, AREA_STATUSES } from './areas.js';
 import { quote, unlockCounty, listUnlocks, creditBalance, resolvePlace, SIZES } from './unlock.js';
 import { listAreas, addArea, removeArea, areaLabel } from './projectAreas.js';
 
@@ -203,6 +203,7 @@ app.post('/api/projects/:id/research/:pin', wrap(async (req, res) => {
 // ---------- Areas: coverage, and requests to unlock more ----------
 app.get('/api/areas', wrap(async (req, res) => res.json({ ...(await coverage()), requests: await listRequests(req.user.orgUid), unlocks: await listUnlocks(req.user.orgUid),
   balance: await creditBalance(req.user.orgUid), sizes: SIZES, kinds: AREA_KINDS, statuses: AREA_STATUSES })));
+app.get('/api/counties', wrap(async (_req, res) => res.json({ counties: await countyList() })));
 // Unlock a county: quote (free), then unlock (deducts credits and loads the parcels).
 app.get('/api/areas/quote', wrap(async (req, res) => res.json(await quote(req.user.orgUid, { place: req.query.place, minAcres: req.query.minAcres }))));
 app.post('/api/areas/unlock', wrap(async (req, res) => {

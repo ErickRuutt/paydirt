@@ -1,5 +1,32 @@
 [
   {
+    "date": "2026-11-28",
+    "title": "Project types and counties are picked from lists; household income is a slider",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Step one of a new project is a list of project types (multifamily housing, hotel, retail, commercial space, warehouse, gas station, parking garage, sports facility and more), with \"Something else\" for anything not listed. Nothing is picked for you.",
+        "why": "The step offered \"A sports facility\" or \"Something else\", which made Paydirt look built for one customer's project. Sports is now one type among many."
+      },
+      {
+        "what": "The Where step has a dropdown of all 39 Washington counties. Tick as many as you want; each shows how many sites are loaded, or \"Not loaded\". Naming a single town still works.",
+        "why": "Typing county names one at a time meant knowing what to type and how to spell it. A list shows what is available and which counties already have land loaded."
+      },
+      {
+        "what": "In the Ranking step, \"households nearby\" now has a slider for the income level: $50k, $75k, $100k, $125k, $150k or $200k and up. It starts at $100k and shows only when you tick that ranking.",
+        "why": "The ranking was fixed at households earning $200k+, a number chosen for one sports-club project. A hotel, an apartment building and a gas station each depend on a different customer."
+      },
+      {
+        "what": "Household income counts now cover every Washington county, from the Census Bureau's 2024 five-year survey. Before, only King County had them.",
+        "why": "Outside King County every site had no count, so ranking by nearby households did nothing there."
+      },
+      {
+        "what": "King County's nearby-household numbers change slightly, because the 10-mile circle around a site now counts households across the county line.",
+        "why": "A site near the Snohomish or Pierce line was only credited with the King County side of its surroundings."
+      }
+    ]
+  },
+  {
     "date": "2026-11-25",
     "title": "Starting a project is now five steps, each with a live count",
     "status": "live",

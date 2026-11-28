@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeSpec, compileSpec, failedRequirements, failedChecks } from '../src/spec.js';
+import { normalizeSpec, compileSpec, failedRequirements, failedChecks, INCOME_LEVELS, INCOME_TARGETS } from '../src/spec.js';
 import { specToChips, applyChipEdit } from '../src/chips.js';
 
 // Field House's stored spec (production, Nov 21 2026).
@@ -152,4 +152,35 @@ test('owner signals in JS mirror the SQL conditions', () => {
   assert.equal(passes(['absentee'], { absentee: true, out_of_state: true }), false);
   assert.equal(passes(['absentee'], { absentee: true, out_of_state: null }), true);
   assert.equal(passes(['out_of_state', 'no_market_sale'], { signals: '["No market sale on record"]' }), true);
+});
+
+// ---------- Nearby households: the income level is a setting, not fixed at $200k ----------
+const hh = (params) => {
+  const s = normalizeSpec({ requirements: [], preferences: [{ field: 'hh200k_10mi', weight: 100, ...(params ? { params } : {}) }] }).spec;
+  return { pref: s.preferences[0], sql: compileSpec(s) };
+};
+
+test('nearby households rank at the chosen income level, with that level\'s own target', () => {
+  const { pref, sql } = hh({ income: 100 });
+  assert.equal(pref.params.income, 100);
+  assert.equal(pref.params.target, INCOME_TARGETS[100]);
+  assert.match(sql.scoreSelect, /hh_income_10mi::jsonb->>'100'/);
+  assert.doesNotMatch(sql.scoreSelect, /hh200k_10mi/);
+  assert.equal(sql.subscores[0].label, '$100k+ households within 10 mi');
+});
+
+test('a spec saved before income levels existed still ranks by $200k+ with its own target', () => {
+  const { pref, sql } = hh({ target: 45000 });
+  assert.deepEqual(pref.params, { target: 45000, income: 200 });
+  assert.match(sql.scoreSelect, /hh_income_10mi::jsonb->>'200'\)::float, c\.hh200k_10mi/); // falls back to the old column
+});
+
+test('an income level Paydirt holds no counts for falls back to $200k', () => {
+  assert.equal(hh({ income: 90 }).pref.params.income, 200);
+});
+
+test('every income level has a target, and lower incomes need more households for a full score', () => {
+  const t = INCOME_LEVELS.map((k) => INCOME_TARGETS[k]);
+  assert.ok(t.every((v) => v > 0));
+  assert.deepEqual(t, [...t].sort((a, b) => b - a));
 });

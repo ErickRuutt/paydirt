@@ -65,7 +65,8 @@ export const PREFERENCE_FIELDS = {
   acres: { label: 'Size in target range', params: { min: 13, max: 40, nearRange: 50, outOfRange: 17 } },
   vacancy: { label: 'Vacant or lightly built', params: { vacant: 100, lightlyBuilt: 48 } },
   owner_signals: { label: 'Owner likely to sell', params: { points: { held_30y: 35, held_20y: 25, no_market_sale: 25, recently_inherited: 30, inherited: 20, family_trust: 15, bought_recently: -25, out_of_state: 15, absentee: 10, mostly_land: 15 } } },
-  hh200k_10mi: { label: '$200k+ households within 10 mi', params: { target: 60000 } },
+  // income: the level counted, in thousands of dollars. target: households for a full score at that level.
+  hh200k_10mi: { label: 'Higher-income households within 10 mi', params: { target: 60000, income: 200 } },
   land_value_per_acre: { label: 'Lower land value per acre', params: { target: 300000 } },
   // Sites with a business running on them rank lower; an operating site can never score above `cap`.
   // Closing tenants and possibly empty buildings get partial credit (the redevelopment opportunity).
@@ -105,6 +106,14 @@ export const PENDING = {
 };
 export const PENDING_KEYS = Object.keys(PENDING);
 
+// Income levels the Census brackets allow (thousands), and the household count that earns a full score at each.
+export const INCOME_LEVELS = [50, 75, 100, 125, 150, 200];
+// Each target is about the 90th percentile of loaded Washington sites at that level (Nov 2026), so a full
+// score means the same thing at every level.
+export const INCOME_TARGETS = { 50: 190000, 75: 160000, 100: 130000, 125: 105000, 150: 88000, 200: 60000 };
+export const incomeLabel = (k) => `$${k}k+ households within 10 mi`;
+const preferenceLabel = (p) => (p.field === 'hh200k_10mi' ? incomeLabel(p.params.income) : PREFERENCE_FIELDS[p.field].label);
+
 export function normalizeSpec(input) {
   const errors = [];
   const s = typeof input === 'string' ? JSON.parse(input) : (input ?? {});
@@ -139,6 +148,11 @@ export function normalizeSpec(input) {
     if (!def) { errors.push(`Preference ${i + 1}: unknown field "${p?.field}".`); continue; }
     const weight = Math.max(0, Math.min(100, num(p.weight) ?? 0));
     const params = mergeParams(def.params, p.params ?? {});
+    if (p.field === 'hh200k_10mi') {
+      // Snap to a level we hold counts for; a target given for another level would be meaningless, so default it.
+      if (!INCOME_LEVELS.includes(params.income)) params.income = 200;
+      if (num(p.params?.target) == null) params.target = INCOME_TARGETS[params.income];
+    }
     out.preferences.push({ field: p.field, weight, params, why: text(p.why) });
   }
   // Criteria Paydirt can't check yet (drive time, buildable acres…): kept so nothing the user asked for is lost.
@@ -213,7 +227,8 @@ export function compileSpec(spec) {
         e = Object.entries(p.params.points).map(([k, v]) => `CASE WHEN ${SIGNALS[k].sql} THEN ${sp(v)} ELSE 0 END`).join(' + ');
         break;
       case 'hh200k_10mi':
-        e = `COALESCE(c.hh200k_10mi, 0)::float / ${sp(p.params.target || 1)} * 100`;
+        // income is one of INCOME_LEVELS (checked in normalizeSpec), so it is safe to write into the SQL.
+        e = `COALESCE((c.hh_income_10mi::jsonb->>'${Number(p.params.income)}')::float${p.params.income === 200 ? ', c.hh200k_10mi' : ''}, 0) / ${sp(p.params.target || 1)} * 100`;
         break;
       case 'business_on_site': {
         const q = p.params;
@@ -226,7 +241,7 @@ export function compileSpec(spec) {
         e = `CASE WHEN c.land_value IS NULL OR c.acres = 0 THEN 50 ELSE 200 - (c.land_value / c.acres) / ${sp(p.params.target || 1)} * 100 END`;
         break;
     }
-    subs.push({ key, field: p.field, label: PREFERENCE_FIELDS[p.field].label, weight: p.weight, sql: `ROUND(${clamp(`COALESCE(${e}, 0)`)})::int AS ${key}` });
+    subs.push({ key, field: p.field, label: preferenceLabel(p), weight: p.weight, sql: `ROUND(${clamp(`COALESCE(${e}, 0)`)})::int AS ${key}` });
   }
   const totalW = subs.reduce((a, s) => a + s.weight, 0) || 1;
   // With no Nice criteria every site that passes the Must criteria is a full match.

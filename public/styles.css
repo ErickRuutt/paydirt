@@ -739,6 +739,17 @@ table.compare tbody th.lbl { width: 180px; }
 .wizQ { margin: 0; font-size: var(--fs-h3); }
 .wizOpts, .wizSet { display: grid; gap: var(--sp-2); margin: 0; padding: 0; border: 0; }
 .wizSet legend { padding: 0; margin-bottom: var(--sp-1); font-weight: 600; }
+.wizDrop { background: var(--surface); }
+.wizDrop summary { padding: var(--sp-3); cursor: pointer; font-weight: 600; }
+.wizDropList { display: grid; max-height: 280px; overflow-y: auto; border-top: var(--rule) solid var(--line); }
+.wizDropList label { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; flex-direction: row; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); cursor: pointer; }
+.wizDropList label:hover { background: var(--bg); }
+.wizDropList input { width: 16px; height: 16px; }
+.wizDropList small { color: var(--muted); font-size: var(--fs-small); }
+.wizSlide { display: grid; gap: var(--sp-2); padding: var(--sp-3); padding-left: calc(20px + var(--sp-3) * 2); background: var(--surface); }
+.wizSlide label { font-weight: 600; }
+.wizSlide input[type=range] { width: 100%; min-height: 0; padding: 0; border: 0; background: transparent; accent-color: var(--primary); }
+.wizTicks { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--fs-small); }
 .wizOpt { display: grid; grid-template-columns: 20px minmax(0, 1fr); flex-direction: row; align-items: start; gap: var(--sp-3); padding: var(--sp-3); background: var(--surface); cursor: pointer; }
 .wizOpt:has(input:checked) { outline: var(--rule) solid var(--fg); outline-offset: calc(-1 * var(--rule)); }
 .wizOpt input { width: 16px; height: 16px; margin-top: 3px; }

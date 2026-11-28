@@ -2,7 +2,7 @@ import { all, one, run } from './db.js';
 import { newId } from './ids.js';
 import { httpError } from './mireye.js';
 import { logFeedback } from './feedback.js';
-import { countyOf, isLoadable, fipsForCounty } from './counties.js';
+import { countyOf, isLoadable, fipsForCounty, allCounties } from './counties.js';
 
 // Areas: what Paydirt covers today, and requests to unlock more (a county, a city, or a city's zoning).
 // A request is saved here (so its status shows in the app) and copied to the Notion feedback table for review.
@@ -21,6 +21,12 @@ export async function coverage() {
     counties, asOf: meta?.imported_at ?? null,
     places: places.map((p) => ({ place: p.city || `Unincorporated ${countyOf(p.county_fips)?.name ?? ''}`.trim(), city: p.city || null, sites: p.sites, zoned: p.zoned })),
   };
+}
+
+// Every county a project can be pointed at, with how many sites are loaded in each (0 = not loaded yet).
+export async function countyList() {
+  const loaded = new Map((await all('SELECT county_fips, count(*)::int AS sites FROM candidates WHERE excluded IS NULL GROUP BY 1')).map((r) => [r.county_fips, r.sites]));
+  return allCounties().map((c) => ({ ...c, sites: loaded.get(c.fips) ?? 0 }));
 }
 
 export async function listRequests(orgUid, projectId = null) {
