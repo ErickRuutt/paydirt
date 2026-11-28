@@ -792,3 +792,6 @@ table.compare tbody th.lbl { width: 180px; }
 .dsTimeline li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--sp-3); }
 .dsTimeline time { font: 500 var(--fs-small)/var(--lh-ui) var(--font-label); color: var(--muted); }
 @media (max-width: 700px) { .dsEvidence li, .dsTimeline li { grid-template-columns: 1fr; gap: var(--sp-1); } .dsThree { gap: var(--sp-3); } }
+.townRead { display: grid; gap: var(--sp-1); max-width: 70ch; }
+.townRead + .townRead { margin-top: var(--sp-3); }
+.townRead .pill { text-transform: none; }

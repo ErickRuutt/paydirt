@@ -55,7 +55,9 @@
     const picks = [...st.rank].filter((f) => f !== 'zoning.sports_facility' || st.use === 'sports');
     for (const f of picks) pref.push({ field: f, weight: Math.round(100 / picks.length), ...(f === 'acres' && n(st.min) != null ? { params: { min: n(st.min), max: n(st.max) ?? 1000 } } : {}), ...(f === 'hh200k_10mi' ? { params: { income: st.income } } : {}), why: RANKS.find((r) => r[0] === f)[2] });
     const pending = st.use && st.use !== 'sports' && useLabel() !== 'your project' ? [{ key: 'other_use_zoning', value: `zoning that allows ${useLabel()}` }] : [];
-    return { requirements: req, preferences: pref, pending };
+    // The type is saved so Developer Sentiment can pick the reading for it; a typed-in use has no key.
+    const uses = st.use && st.use !== 'other' ? { uses: [{ use: st.use === 'sports' ? 'sports_facility' : st.use, role: 'primary' }] } : {};
+    return { ...uses, requirements: req, preferences: pref, pending };
   }
 
   // The income level for the nearby-households ranking: six stops, because that is what the Census brackets give.

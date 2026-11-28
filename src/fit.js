@@ -3,6 +3,7 @@ import { ownershipFor } from './ownership.js';
 import { KC_CODE_SOURCE } from './zoning-kc.js';
 import { countyOf } from './counties.js';
 import { latestResearch, RESEARCH_CREDITS } from './research.js';
+import { sentimentFindings } from './sentiment.js';
 
 // The fit statement: Paydirt's argument for (or against) buying and building on one site, for one project.
 // docs/fit-statement.md. Every finding comes from facts already in the database, with its source and date;
@@ -189,10 +190,8 @@ export async function fitStatement(project, c) {
       unknown('utilities', 'Utilities and access', 'Not checked yet: sewer, water and power availability, and road access.', 'Ask the local water and sewer district for availability; confirm legal road access.'),
     ] },
     { key: 'build', title: 'Can you build it here?', findings: [zoning, entitlement] },
-    { key: 'people', title: 'Will they let you?', later: true, findings: [
-      unknown('government', 'Local government appetite', 'Not assessed yet: plans, council record and approvals of similar projects.', null),
-      unknown('community', 'Community appetite', 'Not assessed yet: public comment and appeals on similar projects.', null),
-    ] },
+    // From Developer Sentiment: a judgment about the town, shown beside the parcel's facts and kept out of the verdict below.
+    { key: 'people', title: 'Will they let you?', findings: await sentimentFindings(project, c) },
     { key: 'market', title: 'Does it pencil?', findings: [
       demandFinding(c, d, project), landCostFinding(c, d),
       unknown('competition', 'Competition', 'Not assessed yet: similar facilities nearby and ones in permitting.', null),
@@ -238,7 +237,7 @@ export async function fitStatement(project, c) {
 function argument(overall, c, zoning, dealBreakers, conditions, all) {
   const where = c.city ? titleCase(c.city) : `unincorporated ${countyName(c)}${c.postal_city ? ` near ${titleCase(c.postal_city)}` : ''}`;
   const size = c.acres != null ? `${c.acres.toFixed(1)} acres` : 'This site';
-  const good = all.filter((f) => f.verdict === 'favorable' && !['zoning', 'entitlement'].includes(f.key)).map((f) => f.finding.split(':')[0].replace(/\.$/, '').replace(/^./, (x) => x.toLowerCase()));
+  const good = all.filter((f) => f.verdict === 'favorable' && !['zoning', 'entitlement', 'government', 'community'].includes(f.key)).map((f) => f.finding.split(':')[0].replace(/\.$/, '').replace(/^./, (x) => x.toLowerCase()));
   const lines = [];
   if (overall === 'no') lines.push(`${size} in ${where}, but it doesn't work for this project: ${dealBreakers.map((b) => b.text.replace(/\.$/, '')).join('; ')}.`);
   else if (overall === 'evidence') lines.push(`${size} in ${where}. Whether this use is allowed here is still unknown, so Paydirt can't argue for it yet.`);

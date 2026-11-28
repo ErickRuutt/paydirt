@@ -1,6 +1,29 @@
 [
   {
     "date": "2026-11-28",
+    "title": "Developer Sentiment shows up inside projects and site reports",
+    "status": "live",
+    "changes": [
+      {
+        "what": "A project page now lists the towns its saved sites sit in. For each town it shows the reading for that project's kind of development, the median permit time, and a link to the town's page. Towns Paydirt has not read say so.",
+        "why": "The readings lived on their own page, so you had to remember to go look. They matter most at the moment you are choosing between saved sites in different towns."
+      },
+      {
+        "what": "In a site report, the section \"Will they let you?\" is filled in from the town's reading: how the council has acted on this kind of project, and how neighbors have reacted. It used to say \"Coming later\". If the town has been read but not for your kind of project, the report says that and names what it does have.",
+        "why": "A reading for apartments says little about a warehouse. Showing the wrong type's reading as if it applied would be worse than showing nothing."
+      },
+      {
+        "what": "These two findings do not change a site's score, its rank, or the report's overall verdict.",
+        "why": "They are judgments about a town from a handful of past cases. They sit beside the facts about the parcel so you can weigh them yourself."
+      },
+      {
+        "what": "New projects remember the type picked in step one (multifamily, hotel, mixed-use and so on).",
+        "why": "Paydirt needs the project's type to pick the right reading. Until now the type only shaped the wording of the project."
+      }
+    ]
+  },
+  {
+    "date": "2026-11-28",
     "title": "Developer Sentiment: how a town has treated development, starting with Kenmore",
     "status": "live",
     "changes": [

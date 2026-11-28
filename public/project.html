@@ -44,6 +44,11 @@
     <div id="saved"><p class="muted">Loading…</p></div>
     <p id="msg" class="msg"></p>
   </section>
+  <section class="block" id="townsSec" hidden>
+    <div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>towns in this project</h2><span id="townsFor" class="lblish"></span></div>
+    <div id="towns"></div>
+    <p class="muted small">From Developer Sentiment: how each town has treated this kind of project, judged from public records. It does not change how sites are ranked.</p>
+  </section>
 </main>
 
 <div id="signin" hidden><div class="signinCard"><h1>Pay<span style="color:var(--accent)">dirt</span></h1><p class="sub">Sign in to continue. Access is by invitation.</p><div id="signinBox"></div></div></div>
@@ -119,16 +124,36 @@
     try { await api(`/api/projects/${id}/reviews/${encodeURIComponent(row.dataset.pin)}`, { method: 'PATCH', body: { notes: e.target.value } }); e.target.defaultValue = e.target.value; say('Notes saved.'); }
     catch (err) { say(err.message, true); }
   });
-  document.addEventListener('paydirt:changed', () => load().catch(() => {}));
+  document.addEventListener('paydirt:changed', () => { load().catch(() => {}); loadTowns(); });
   $('saved').addEventListener('click', async (e) => {
     const v = e.target.closest('[data-view]');
     if (v) return paydirtProperty.open(id, v.closest('tr[data-pin]').dataset.pin);
     const b = e.target.closest('[data-unsave]'); if (!b) return;
     const row = b.closest('tr[data-pin]');
-    try { await api(`/api/projects/${id}/saved/${encodeURIComponent(row.dataset.pin)}`, { method: 'PUT', body: { saved: false } }); say('Removed from saved. Its notes are kept if you save it again.'); await load(); }
+    try { await api(`/api/projects/${id}/saved/${encodeURIComponent(row.dataset.pin)}`, { method: 'PUT', body: { saved: false } }); loadTowns(); say('Removed from saved. Its notes are kept if you save it again.'); await load(); }
     catch (err) { say(err.message, true); }
   });
   $('addArea').onclick = () => paydirtAreas.open({ projectId: id, onChanged: () => load().catch(() => {}) });
+  // Developer Sentiment for the towns the saved sites sit in. Shown only when something is saved; a failure here never hides the saved list.
+  const TONE = { supportive: 'pass', favorable: 'pass', mixed: 'review', opposed: 'fail', unfavorable: 'fail' };
+  const SUB = { market_rate: 'Market-rate', income_restricted: 'Income-restricted', supportive: 'Supportive', senior: 'Senior' };
+  const tone = (who, v) => (v === 'no_evidence' ? '' : `<span class="pill ${TONE[v] ?? 'review'}">${who} ${esc(v.replace(/_/g, ' '))}</span>`);
+  async function loadTowns() {
+    try {
+      const d = await api(`/api/projects/${id}/sentiment`);
+      $('townsSec').hidden = !d.towns.length;
+      $('townsFor').textContent = `For ${d.use.label}`;
+      const forType = (t) => (!t.read ? '<span class="muted">Not read yet</span>'
+        : !t.readings.length ? `<span class="muted">Read, but not for ${esc(d.use.label)}${t.otherTypes ? ` · ${t.otherTypes} other ${t.otherTypes === 1 ? 'reading' : 'readings'}` : ''}</span>`
+        : t.readings.map((r) => `<div class="townRead">${r.subtype ? `<span class="lblish">${esc(SUB[r.subtype] ?? r.subtype)}</span>` : ''}<span class="facts">${tone('Council', r.council)}${tone('Neighbors', r.neighbors)}${tone('Outcomes', r.outcomes)}</span><span class="muted small">${r.case_count} ${r.case_count === 1 ? 'case' : 'cases'}. ${esc(r.summary ?? '')}</span></div>`).join(''));
+      $('towns').innerHTML = `<div class="table-wrap"><table class="grid">
+        <thead><tr><th>Town</th><th>Saved sites</th><th>For this type</th><th>Median permit</th><th></th></tr></thead>
+        <tbody>${d.towns.map((t) => `<tr><td><b>${esc(t.name)}</b></td><td>${t.sites}</td><td>${forType(t)}</td>
+          <td class="nowrap">${t.permits ? `${t.permits.median_days.toLocaleString()} days <span class="muted">· ${t.permits.report_year}</span>` : '<span class="muted">–</span>'}</td>
+          <td class="nowrap">${t.read ? `<a href="sentiment.html?town=${encodeURIComponent(t.id)}">Open</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+    } catch { $('townsSec').hidden = true; }
+  }
+  loadTowns();
   try { await load(); } catch (e) { $('saved').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
 })();
 </script>

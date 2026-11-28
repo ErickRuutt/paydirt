@@ -1,5 +1,7 @@
 import { all, one } from './db.js';
 import { httpError } from './mireye.js';
+import { countyOf } from './counties.js';
+import { jurisdictionKey } from './zoneLayers.js';
 
 // Developer Sentiment: how a town has treated development, by development type. Readings are shared by every
 // organization and are not part of site ranking. Durations are worked out from stored dates, never stored.
@@ -55,4 +57,93 @@ export async function getTown(id) {
   return { town, readings, evidence, officials, votes, casts, sources, documents,
     cases: cases.map((c) => ({ ...c, events: events.filter((e) => e.case_id === c.id) })),
     permits: { years, headline: headlineYear(years) } };
+}
+
+// ---------- Inside a project and a site report ----------
+// Which reading applies is chosen by the project's development type and the town a site sits in; nothing is linked by hand.
+
+// The wizard's project types (public/start.js USES), as they read in a sentence.
+const USE_NAMES = { multifamily: 'multifamily housing', homes: 'single-family homes', hotel: 'a hotel', retail: 'a retail center', commercial: 'commercial space',
+  mixed: 'a mixed-use building', industrial: 'a warehouse', storage: 'self-storage', gas: 'a gas station', garage: 'a parking garage', sports_facility: 'a sports facility', farm: 'a farm' };
+const SUB_NAMES = { market_rate: 'market-rate', income_restricted: 'income-restricted', supportive: 'supportive', senior: 'senior' };
+const titleCase = (s) => String(s ?? '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+
+// A project's development type. Projects made before the type was saved carry the default (sports) plus a note
+// naming the real use, so that note wins; a use typed in by hand has no key and matches no reading.
+export function projectUse(spec) {
+  const noted = (spec.pending ?? []).find((x) => x.key === 'other_use_zoning')?.value?.replace(/^zoning that allows /i, '');
+  const saved = spec.uses?.[0]?.use ?? null;
+  if (noted && (!saved || saved === 'sports_facility')) {
+    const key = Object.keys(USE_NAMES).find((k) => USE_NAMES[k] === noted) ?? null;
+    return { key, label: noted };
+  }
+  return { key: saved, label: USE_NAMES[saved] ?? String(saved ?? 'your use').replace(/_/g, ' ') };
+}
+
+export const townName = (fips, city) => (city ? titleCase(city) : `Unincorporated ${countyOf(fips)?.name ?? 'county'}`);
+
+async function readingsFor(ids) {
+  if (!ids.length) return new Map();
+  const [towns, readings, years] = await Promise.all([
+    all('SELECT id, name, ds_status, ds_read_at FROM jurisdictions WHERE id = ANY(?)', [ids]),
+    all(`${LATEST} WHERE jurisdiction_id = ANY(?) ${LATEST_ORDER}`, [ids]),
+    permitYears('WHERE jurisdiction_id = ANY(?)', [ids]),
+  ]);
+  return new Map(towns.map((t) => [t.id, { ...t, readings: readings.filter((r) => r.jurisdiction_id === t.id), permits: headlineYear(years.filter((y) => y.jurisdiction_id === t.id)) }]));
+}
+
+// The towns a project's saved sites sit in, each with the readings for the project's type.
+export async function projectSentiment(project) {
+  const use = projectUse(project.spec);
+  const places = await all(`SELECT c.county_fips, c.city, count(*)::int AS sites FROM project_properties pp JOIN candidates c ON c.property_uid = pp.property_uid
+    WHERE pp.project_id = ? AND pp.saved GROUP BY 1, 2 ORDER BY 3 DESC, 2`, [project.id]);
+  const read = await readingsFor(places.map((p) => jurisdictionKey(p.county_fips, p.city)));
+  return { use, towns: places.map((p) => {
+    const id = jurisdictionKey(p.county_fips, p.city), t = read.get(id);
+    return { id, name: t?.name ?? townName(p.county_fips, p.city), sites: p.sites, read: t?.ds_status === 'ready', readAt: t?.ds_read_at ?? null,
+      readings: (t?.readings ?? []).filter((r) => r.use === use.key), otherTypes: (t?.readings ?? []).filter((r) => r.use !== use.key).length, permits: t?.permits ?? null };
+  }) };
+}
+
+const VERDICT = { supportive: 'favorable', mixed: 'neutral', opposed: 'unfavorable', no_evidence: 'unknown' };
+const kind = (r, use) => `${r.subtype ? `${SUB_NAMES[r.subtype] ?? r.subtype.replace(/_/g, ' ')} ` : ''}${use.label.replace(/^an? /, '')}`;
+const sameAddress = (a, b) => { const n = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim(); return Boolean(n(a)) && n(a) === n(b); };
+
+// One finding ("council" or "neighbors") from the readings that match the project's type. Readings that disagree
+// across kinds of the same type (market-rate vs supportive housing) are listed kind by kind, never averaged.
+export function appetiteFinding(key, label, who, town, use, readings, extra = {}) {
+  const base = { key, label, sources: [{ label: `Developer Sentiment: ${town.name}`, url: `sentiment.html?town=${encodeURIComponent(town.id)}`, asOf: town.readAt }] };
+  const plain = use.label.replace(/^an? /, '');
+  // Kinds with no evidence don't vote: one opposed kind among three unread ones is "opposed for that kind", not "mixed".
+  const known = readings.filter((r) => r[who] !== 'no_evidence');
+  if (!known.length) return { ...base, verdict: 'unknown', basis: 'unknown', finding: `No evidence found in ${town.name} for ${plain}.`, check: extra.check };
+  const values = [...new Set(known.map((r) => r[who]))];
+  const cases = known.reduce((n, r) => n + r.case_count, 0);
+  const sub = (r) => SUB_NAMES[r.subtype] ?? String(r.subtype ?? '').replace(/_/g, ' ');
+  const each = known.map((r) => `${values.length === 1 ? kind(r, use) : sub(r)}: ${r[who]}`).join('; ');
+  // Evidence for only some kinds can't speak for the project's own kind, so it never earns a favorable or unfavorable mark.
+  const partial = known.length < readings.length;
+  const lead = `${town.name} ${who} on`;
+  const rest = partial ? ' No evidence for the other kinds.' : '';
+  return { ...base, verdict: values.length === 1 && !partial ? VERDICT[values[0]] : 'neutral', basis: 'likely',
+    finding: `${values.length === 1 ? `${lead} ${each}.` : `${lead} ${plain}, by kind: ${each}.`} Judged from ${cases} past ${cases === 1 ? 'case' : 'cases'}.${rest}`,
+    detail: [extra.onSite, ...(extra.summaries ? known.map((r) => r.summary) : [])].filter(Boolean).join(' ') || undefined, check: extra.check };
+}
+
+// The two "Will they let you?" findings of a site report. They describe the town, not the parcel, and never move a score.
+export async function sentimentFindings(project, c) {
+  const use = projectUse(project.spec), id = jurisdictionKey(c.county_fips ?? '53033', c.city);
+  const t = (await readingsFor([id])).get(id);
+  const town = { id, name: t?.name ?? townName(c.county_fips ?? '53033', c.city), readAt: t?.ds_read_at ?? null };
+  const none = (key, label, finding, check) => ({ key, label, verdict: 'unknown', basis: 'unknown', finding, sources: t ? [{ label: `Developer Sentiment: ${town.name}`, url: `sentiment.html?town=${encodeURIComponent(id)}`, asOf: town.readAt }] : [], check });
+  const LABELS = [['government', 'Local government appetite', 'council'], ['community', 'Community appetite', 'neighbors']];
+  if (t?.ds_status !== 'ready') return LABELS.map(([k, l, who]) => none(k, l, `Paydirt has not read ${town.name}'s record yet.`, who === 'council' ? `Read ${town.name}'s council minutes for votes on similar projects, or ask Paydirt to with the Feedback button.` : null));
+  const readings = t.readings.filter((r) => r.use === use.key);
+  if (!readings.length) {
+    const has = [...new Set(t.readings.map((r) => (USE_NAMES[r.use] ?? r.use).replace(/^an? /, '')))].join(' and ');
+    return LABELS.map(([k, l, who]) => none(k, l, `${town.name} has been read, but not for ${use.label}.${has ? ` It has readings for ${has}.` : ''}`, who === 'council' ? `Open ${town.name}'s Developer Sentiment page to see how it treated other kinds of development.` : null));
+  }
+  const here = (await all('SELECT name, address, outcome FROM ds_cases WHERE jurisdiction_id = ? AND address IS NOT NULL', [id])).filter((x) => sameAddress(x.address, c.address));
+  const onSite = here.length ? `On this site: ${here.map((x) => `${x.name} (${x.outcome.replace(/_/g, ' ')})`).join(', ')}.` : null;
+  return LABELS.map(([k, l, who]) => appetiteFinding(k, l, who, town, use, readings, { onSite: who === 'council' ? onSite : null, summaries: who === 'council', check: who === 'council' ? `Open ${town.name}'s Developer Sentiment page and read the cases behind this before relying on it.` : null }));
 }
