@@ -1,0 +1,462 @@
+[
+ {
+  "report_year": 2024,
+  "permit_id": "CMB22-0388",
+  "permit_type": "Construction Permit",
+  "complete_date": "2022-05-02",
+  "decision_date": "2024-03-05",
+  "paused_days": 251,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0168",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-02-14",
+  "decision_date": "2024-05-09",
+  "paused_days": 201,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0173",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-03-17",
+  "decision_date": "2024-07-09",
+  "paused_days": 196,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0174",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-03-17",
+  "decision_date": "2024-07-09",
+  "paused_days": 196,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0307",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-04-11",
+  "decision_date": "2024-05-09",
+  "paused_days": 196,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0308",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-04-11",
+  "decision_date": "2024-07-09",
+  "paused_days": 196,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0354",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-04-24",
+  "decision_date": "2024-01-30",
+  "paused_days": 54,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0589",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-08-02",
+  "decision_date": "2024-07-29",
+  "paused_days": 154,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0677",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-09-06",
+  "decision_date": "2024-08-12",
+  "paused_days": 121,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0817",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-11-09",
+  "decision_date": "2024-05-14",
+  "paused_days": 0,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0822",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-11-10",
+  "decision_date": "2024-09-18",
+  "paused_days": 124,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB23-0823",
+  "permit_type": "Construction Permit",
+  "complete_date": "2023-11-10",
+  "decision_date": "2024-09-18",
+  "paused_days": 124,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB24-0088",
+  "permit_type": "Construction Permit",
+  "complete_date": "2024-02-07",
+  "decision_date": "2024-11-08",
+  "paused_days": 145,
+  "over_deadline": false,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB24-0150",
+  "permit_type": "Construction Permit",
+  "complete_date": "2024-03-01",
+  "decision_date": "2024-11-08",
+  "paused_days": 132,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB24-0151",
+  "permit_type": "Construction Permit",
+  "complete_date": "2024-03-06",
+  "decision_date": "2024-12-05",
+  "paused_days": 83,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB24-0175",
+  "permit_type": "Construction Permit",
+  "complete_date": "2024-03-11",
+  "decision_date": "2024-11-04",
+  "paused_days": 127,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "CMB24-0285",
+  "permit_type": "Construction Permit",
+  "complete_date": "2024-04-16",
+  "decision_date": "2024-08-26",
+  "paused_days": 27,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0674",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-09-01",
+  "decision_date": "2024-02-06",
+  "paused_days": 43,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0147",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-02-28",
+  "decision_date": "2024-01-31",
+  "paused_days": 68,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0148",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-02-28",
+  "decision_date": "2024-01-31",
+  "paused_days": 68,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0149",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-02-28",
+  "decision_date": "2024-01-31",
+  "paused_days": 434,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0150",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-02-28",
+  "decision_date": "2024-01-31",
+  "paused_days": 434,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0151",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-02-28",
+  "decision_date": "2024-01-31",
+  "paused_days": 68,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0542",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-07-22",
+  "decision_date": "2024-02-08",
+  "paused_days": 42,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0500",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-06-28",
+  "decision_date": "2024-01-19",
+  "paused_days": 91,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0541",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-07-22",
+  "decision_date": "2024-04-08",
+  "paused_days": 96,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0455",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-06-05",
+  "decision_date": "2024-06-20",
+  "paused_days": 202,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BLD23-0457",
+  "permit_type": "Multifamily Housing Permit",
+  "complete_date": "2023-06-05",
+  "decision_date": "2024-06-20",
+  "paused_days": 202,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "ENG21-0621",
+  "permit_type": "Construction Permit (Other)",
+  "complete_date": "2021-08-19",
+  "decision_date": "2024-10-14",
+  "paused_days": 176,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "ENG22-0201",
+  "permit_type": "Construction Permit (Other)",
+  "complete_date": "2022-02-28",
+  "decision_date": "2024-08-01",
+  "paused_days": 242,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "ENG22-0368",
+  "permit_type": "Construction Permit (Other)",
+  "complete_date": "2022-04-27",
+  "decision_date": "2024-02-08",
+  "paused_days": 149,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "ENG22-0866",
+  "permit_type": "Construction Permit (Other)",
+  "complete_date": "2022-10-13",
+  "decision_date": "2024-03-13",
+  "paused_days": 17,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "ENG22-0900",
+  "permit_type": "Construction Permit (Other)",
+  "complete_date": "2022-10-27",
+  "decision_date": "2024-12-02",
+  "paused_days": 217,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "ENG23-0129",
+  "permit_type": "Construction Permit (Other)",
+  "complete_date": "2023-02-13",
+  "decision_date": "2024-08-26",
+  "paused_days": 239,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "ENG23-0828",
+  "permit_type": "Construction Permit (Other)",
+  "complete_date": "2023-11-17",
+  "decision_date": "2024-05-01",
+  "paused_days": 30,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "ENG23-0831",
+  "permit_type": "Construction Permit (Other)",
+  "complete_date": "2023-11-14",
+  "decision_date": "2024-08-23",
+  "paused_days": 77,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "BSP23-0085",
+  "permit_type": "Binding Site Plan",
+  "complete_date": "2023-12-13",
+  "decision_date": "2024-05-29",
+  "paused_days": 14,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "FSP22-0073",
+  "permit_type": "Final Subdivision",
+  "complete_date": "2022-08-23",
+  "decision_date": "2024-10-10",
+  "paused_days": 504,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "FSP23-0042",
+  "permit_type": "Final Subdivision",
+  "complete_date": "2023-07-25",
+  "decision_date": "2024-09-25",
+  "paused_days": 121,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "FSP24-0002",
+  "permit_type": "Final Subdivision",
+  "complete_date": "2024-01-03",
+  "decision_date": "2024-11-01",
+  "paused_days": 179,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "FSP24-0029",
+  "permit_type": "Final Subdivision",
+  "complete_date": "2024-04-23",
+  "decision_date": "2024-09-06",
+  "paused_days": 20,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2024,
+  "permit_id": "PSP22-0096",
+  "permit_type": "Preliminary Subdivision",
+  "complete_date": "2023-02-27",
+  "decision_date": "2024-09-13",
+  "paused_days": 564,
+  "over_deadline": true,
+  "doc": "report-2024"
+ },
+ {
+  "report_year": 2025,
+  "permit_id": "Beachwood II Apartments Major Mod; MOD25-0060",
+  "permit_type": "Construction Permit (Notice, no hearing)",
+  "complete_date": "2025-09-30",
+  "decision_date": "2025-12-22",
+  "paused_days": 20,
+  "over_deadline": false,
+  "doc": "report-2025"
+ },
+ {
+  "report_year": 2025,
+  "permit_id": "Hiatt Springs; BSP25-0022",
+  "permit_type": "Binding Site Plan",
+  "complete_date": "2025-04-03",
+  "decision_date": "2025-06-18",
+  "paused_days": 20,
+  "over_deadline": false,
+  "doc": "report-2025"
+ },
+ {
+  "report_year": 2025,
+  "permit_id": "Beachwood II Apartments; ENG23-0842",
+  "permit_type": "Multifamily Housing Permit (No notice, no hearing)",
+  "complete_date": "2024-02-09",
+  "decision_date": "2025-01-15",
+  "paused_days": 202,
+  "over_deadline": true,
+  "doc": "report-2025"
+ },
+ {
+  "report_year": 2025,
+  "permit_id": "Whispering Creek; PLP24-0019, SEPA24-0021",
+  "permit_type": "Preliminary Subdivision",
+  "complete_date": "2024-04-15",
+  "decision_date": "2025-04-17",
+  "paused_days": 202,
+  "over_deadline": false,
+  "doc": "report-2025"
+ }
+]

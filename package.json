@@ -22,6 +22,7 @@
     "areas:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate-areas.js",
     "credits:grant": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/grant-credits.js",
     "feedback:resend": "node --env-file-if-exists=.env scripts/resend-feedback.js",
+    "sentiment:load": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/load-sentiment.js",
     "test": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --test test/*.test.js"
   },
   "engines": {

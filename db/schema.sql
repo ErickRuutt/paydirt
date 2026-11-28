@@ -435,3 +435,127 @@ ALTER TABLE zoning_rules ADD COLUMN IF NOT EXISTS read_by TEXT;
 -- Households at or above each income level (JSON: {"50":n,"75":n,"100":n,"125":n,"150":n,"200":n}, thousands of dollars).
 ALTER TABLE block_groups ADD COLUMN IF NOT EXISTS hh_income TEXT;
 ALTER TABLE candidates ADD COLUMN IF NOT EXISTS hh_income_10mi TEXT;
+
+-- Added Nov 28, 2026: Developer Sentiment. How a city or county has treated development, by project type, built
+-- from public records. Shared by every organization. Three layers: collected (ds_sources, ds_documents),
+-- extracted (ds_cases, ds_case_events, ds_officials, ds_votes, ds_evidence, ds_permit_times) and concluded
+-- (ds_assessments, recomputed from the layers below it). Never part of site ranking.
+-- jurisdictions.id is the zoning key: "<county_fips>:<CITY>" ("<county_fips>:" = unincorporated).
+CREATE TABLE IF NOT EXISTS jurisdictions (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,                       -- city / county
+  name TEXT NOT NULL,
+  county_fips TEXT NOT NULL,
+  ds_status TEXT NOT NULL DEFAULT 'not_started',  -- not_started / reading / ready / stale
+  ds_read_at TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS ds_sources (
+  id SERIAL PRIMARY KEY,
+  jurisdiction_id TEXT NOT NULL REFERENCES jurisdictions(id),
+  kind TEXT NOT NULL,                       -- minutes / permit_report / project_pages / permit_portal / examiner / news / video / third_party
+  name TEXT NOT NULL,
+  url TEXT,
+  access TEXT NOT NULL,                     -- open / by_hand / blocked / untried
+  last_checked TIMESTAMPTZ,
+  note TEXT
+);
+CREATE TABLE IF NOT EXISTS ds_documents (
+  id SERIAL PRIMARY KEY,
+  source_id INTEGER NOT NULL REFERENCES ds_sources(id),
+  jurisdiction_id TEXT NOT NULL REFERENCES jurisdictions(id),
+  title TEXT NOT NULL,
+  doc_date DATE,
+  url TEXT NOT NULL,
+  body TEXT,                                -- council / planning_commission / examiner / staff / press
+  read_level TEXT NOT NULL,                 -- full / summary / unread
+  text_hash TEXT,                           -- to notice when a posted document changes
+  UNIQUE (jurisdiction_id, url)
+);
+CREATE TABLE IF NOT EXISTS ds_cases (
+  id SERIAL PRIMARY KEY,
+  jurisdiction_id TEXT NOT NULL REFERENCES jurisdictions(id),
+  name TEXT NOT NULL,
+  address TEXT,
+  parcel_id TEXT,
+  file_number TEXT,                         -- the city's own number
+  use TEXT NOT NULL,                        -- a project type key from the intake (multifamily, mixed, hotel...)
+  subtype TEXT,                             -- market_rate / income_restricted / supportive / senior
+  size_note TEXT,
+  outcome TEXT NOT NULL,                    -- proposed / under_review / approved / denied / withdrawn / built
+  delay_cause TEXT,                         -- site_cost / financing / opposition / redesign / city_review / appeal
+  summary TEXT
+);
+CREATE TABLE IF NOT EXISTS ds_case_events (
+  id SERIAL PRIMARY KEY,
+  case_id INTEGER NOT NULL REFERENCES ds_cases(id) ON DELETE CASCADE,
+  event_date DATE NOT NULL,
+  date_precision TEXT NOT NULL DEFAULT 'day',  -- day / month / year (month and year use the first day)
+  kind TEXT NOT NULL,                       -- concept / pre_application / complete_application / hearing / vote / decision / permit / appeal / built / other
+  note TEXT,
+  document_id INTEGER REFERENCES ds_documents(id)
+);
+CREATE TABLE IF NOT EXISTS ds_officials (
+  id SERIAL PRIMARY KEY,
+  jurisdiction_id TEXT NOT NULL REFERENCES jurisdictions(id),
+  name TEXT NOT NULL,
+  serving BOOLEAN NOT NULL,                 -- on the body as of the jurisdiction's ds_read_at
+  seated_from DATE,
+  seated_to DATE,
+  UNIQUE (jurisdiction_id, name)
+);
+CREATE TABLE IF NOT EXISTS ds_votes (
+  id SERIAL PRIMARY KEY,
+  document_id INTEGER NOT NULL REFERENCES ds_documents(id),
+  case_id INTEGER REFERENCES ds_cases(id),
+  vote_date DATE NOT NULL,
+  motion TEXT NOT NULL,
+  favors_case BOOLEAN,                      -- does a Yes help the project? NULL = neither
+  passed BOOLEAN NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ds_vote_casts (
+  vote_id INTEGER NOT NULL REFERENCES ds_votes(id) ON DELETE CASCADE,
+  official_id INTEGER NOT NULL REFERENCES ds_officials(id),
+  vote_cast TEXT NOT NULL,                  -- yes / no / abstain / absent
+  PRIMARY KEY (vote_id, official_id)
+);
+-- No resident names or addresses here: voice says who, summary is our own sentence.
+CREATE TABLE IF NOT EXISTS ds_evidence (
+  id SERIAL PRIMARY KEY,
+  jurisdiction_id TEXT NOT NULL REFERENCES jurisdictions(id),
+  document_id INTEGER NOT NULL REFERENCES ds_documents(id),
+  case_id INTEGER REFERENCES ds_cases(id),
+  use TEXT,                                 -- NULL = about development in general
+  subtype TEXT,
+  voice TEXT NOT NULL,                      -- council / staff / neighbor / applicant / press
+  stance TEXT NOT NULL,                     -- support / concern / oppose / neutral
+  summary TEXT NOT NULL,
+  locator TEXT                              -- page or video timestamp
+);
+-- One permit from a city's annual report to the state. Durations are computed from the two dates, never stored.
+CREATE TABLE IF NOT EXISTS ds_permit_times (
+  jurisdiction_id TEXT NOT NULL REFERENCES jurisdictions(id),
+  report_year INTEGER NOT NULL,
+  permit_id TEXT NOT NULL,
+  permit_type TEXT NOT NULL,
+  complete_date DATE NOT NULL,
+  decision_date DATE NOT NULL,
+  paused_days INTEGER,
+  over_deadline BOOLEAN,
+  document_id INTEGER REFERENCES ds_documents(id),
+  PRIMARY KEY (jurisdiction_id, report_year, permit_id)
+);
+CREATE TABLE IF NOT EXISTS ds_assessments (
+  jurisdiction_id TEXT NOT NULL REFERENCES jurisdictions(id),
+  use TEXT NOT NULL,
+  subtype TEXT NOT NULL DEFAULT '',
+  as_of DATE NOT NULL,
+  council TEXT NOT NULL,                    -- supportive / mixed / opposed / no_evidence
+  neighbors TEXT NOT NULL,                  -- supportive / mixed / opposed / no_evidence
+  outcomes TEXT NOT NULL,                   -- favorable / mixed / unfavorable / no_evidence
+  score INTEGER,                            -- 0 to 100; NULL = not scored
+  case_count INTEGER NOT NULL,
+  evidence_count INTEGER NOT NULL,
+  summary TEXT,
+  method_version INTEGER NOT NULL,          -- 0 = written by hand
+  PRIMARY KEY (jurisdiction_id, use, subtype, as_of)
+);
