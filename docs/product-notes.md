@@ -2,6 +2,18 @@
 
 Living notes on where Paydirt is going. Started Nov 21, 2026.
 
+## Positioning and moat (internal, not for the presenter deck)
+
+Added Nov 28, 2026.
+
+- **Paydirt is the buyer harness.** It is the frame a buyer works inside, from brief to shortlist to
+  deal, not a single search tool.
+- **The moat is data compilation and context.** Gather it relentlessly and from everywhere, including
+  sources that are hard to reach. Whoever holds the most complete, best-sourced picture of a property
+  wins.
+- **We win on breadth of information inside a vertical niche.** The future product covers social,
+  funding, research, land search, outreach and project tracking, all in one place for that niche.
+
 ## How the data works today, and how to make it "on the fly"
 
 Today one county (King) is prebuilt: a script pulls free county data (GIS parcels, assessor accounts,
