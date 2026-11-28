@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Developer Sentiment · Paydirt</title>
+<link rel="icon" href="brand/simple.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script>try { const t = localStorage.getItem('paydirt.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* storage blocked */ }</script>
+</head>
+<body class="page">
+<nav class="sidenav" aria-label="Main">
+  <a href="index.html" class="wordmark" title="Your projects">Pay<span>dirt</span></a>
+  <div class="navLinks"><a href="index.html">Projects</a><a href="map.html" id="navMap">Map</a><a href="project.html" id="navSaved">Saved</a><a href="areas.html">Areas</a><a href="sentiment.html" aria-current="page">Sentiment</a></div>
+  <div class="navFoot">
+    <button type="button" id="feedbackBtn" class="feedbackBtn">Feedback</button>
+    <a href="changelog.html" class="changeLink">What’s new</a>
+    <span id="orgName" class="lblish"></span>
+    <div class="themeSwitch" role="group" aria-label="Theme"><button type="button" data-theme-set="system" aria-pressed="true">Auto</button><button type="button" data-theme-set="light" aria-pressed="false">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></div>
+    <div id="userButton"></div>
+  </div>
+</nav>
+
+<main class="page-in" id="main"><p class="muted">Loading…</p></main>
+
+<div id="signin" hidden><div class="signinCard"><h1>Pay<span style="color:var(--accent)">dirt</span></h1><p class="sub">Sign in to continue. Access is by invitation.</p><div id="signinBox"></div></div></div>
+<script src="auth.js"></script>
+<script src="theme.js"></script>
+<script src="feedback.js"></script>
+<script src="pages.js"></script>
+<script>
+(async () => {
+  const { $, esc, api } = pd;
+  const main = $('main');
+  const USE = { multifamily: 'Multifamily housing', mixed: 'Mixed-use' };
+  const SUB = { market_rate: 'market-rate', income_restricted: 'income-restricted', supportive: 'supportive', senior: 'senior' };
+  const words = (s) => String(s ?? '').replace(/_/g, ' ');
+  const cap = (s) => words(s).replace(/^./, (c) => c.toUpperCase());
+  const typeName = (use, sub) => `${USE[use] ?? cap(use)}${sub ? `, ${SUB[sub] ?? words(sub)}` : ''}`;
+  const typeKey = (r) => `${r.use}|${r.subtype ?? ''}`;
+  // good / mixed / bad, in the app's existing pill colors. "No evidence" is plain text so it never reads as a verdict.
+  const TONE = { supportive: 'pass', favorable: 'pass', mixed: 'review', opposed: 'fail', unfavorable: 'fail' };
+  const reading = (v) => (v === 'no_evidence' ? '<span class="muted">No evidence</span>' : `<span class="pill ${TONE[v] ?? 'review'}">${esc(cap(v))}</span>`);
+  const OUTCOME = { approved: 'pass', built: 'pass', denied: 'fail', withdrawn: 'fail', under_review: 'review', proposed: 'review' };
+  const STANCE = { support: 'pass', oppose: 'fail', concern: 'review' };
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  // Dates arrive as YYYY-MM-DD and are shown only as precisely as the record gives them.
+  const day = (d, precision = 'day') => { if (!d) return '—'; const [y, m, dd] = d.split('-').map(Number); return precision === 'year' ? String(y) : precision === 'month' ? `${MONTHS[m - 1]} ${y}` : `${MONTHS[m - 1]} ${dd}, ${y}`; };
+  const monthYear = (iso) => { if (!iso) return ''; const x = new Date(iso); return `${MONTHS[x.getMonth()]} ${x.getFullYear()}`; };
+  const link = (url, text) => (/^https?:\/\//.test(url ?? '') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text));
+  const score = (s) => (s == null ? '<span class="muted" title="Not scored yet">–</span>' : String(s));
+  const permitText = (p) => (p ? `${p.median_days.toLocaleString()} days <span class="muted">· ${p.report_year}, ${p.permits} permits</span>` : '<span class="muted">–</span>');
+  const STATUS = { ready: 'Read', reading: 'Reading…', stale: 'Needs a new reading', not_started: 'Not started' };
+
+  const townId = new URLSearchParams(location.search).get('town');
+  try { if (townId) await paintTown(await api(`/api/sentiment/${encodeURIComponent(townId)}`)); else await paintList(await api('/api/sentiment')); }
+  catch (e) { main.innerHTML = `<p class="msg err">${esc(e.message)}</p><p><a href="sentiment.html">All towns</a></p>`; }
+
+  function paintList({ towns }) {
+    const types = [...new Map(towns.flatMap((t) => t.readings).map((r) => [typeKey(r), typeName(r.use, r.subtype)])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    main.innerHTML = `<section class="fitHead"><div>
+        <p class="lbl">Developer Sentiment</p>
+        <h1 class="title">how towns treat development</h1>
+        <p class="lede">A site can pass zoning and still be a bad bet if the town has voted similar projects down or takes years to permit them. Each row is one town and one kind of development, read from public records. It is a separate reading and does not change how sites are ranked.</p>
+      </div></section>
+      <section class="block">
+        <div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>towns read</h2>
+          <label class="dsFilter">Development type <select id="typeFilter"><option value="">All types</option>${types.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select></label></div>
+        <div id="rows"></div>
+        <p class="muted small">Council, neighbors and outcomes are judged from the cases found, and the Cases column says how many that is. The score is blank until its formula is written. Median permit is the time from a complete application to a decision, from the town's own report to the state.</p>
+      </section>`;
+    const rows = () => {
+      const want = $('typeFilter').value;
+      const list = towns.flatMap((t) => t.readings.filter((r) => !want || typeKey(r) === want).map((r) => ({ t, r })));
+      $('rows').innerHTML = list.length ? `<div class="table-wrap"><table class="grid">
+        <thead><tr><th>Town</th><th>Development type</th><th>Council</th><th>Neighbors</th><th>Outcomes</th><th>Score</th><th>Cases</th><th>Median permit</th><th>Read</th></tr></thead>
+        <tbody>${list.map(({ t, r }) => `<tr>
+          <td><a class="titleBtn" href="sentiment.html?town=${encodeURIComponent(t.id)}">${esc(t.name)}</a></td>
+          <td>${esc(typeName(r.use, r.subtype))}</td><td>${reading(r.council)}</td><td>${reading(r.neighbors)}</td><td>${reading(r.outcomes)}</td>
+          <td>${score(r.score)}</td><td>${r.case_count}</td><td class="nowrap">${permitText(t.permits)}</td>
+          <td class="nowrap">${t.ds_status === 'ready' ? esc(monthYear(t.ds_read_at)) : esc(STATUS[t.ds_status] ?? t.ds_status)}</td></tr>`).join('')}</tbody></table></div>`
+        : `<div class="empty"><b>${towns.length ? 'No towns read for that type' : 'No towns read yet'}</b><p class="muted">Paydirt reads one town at a time. Use the Feedback button to ask for one.</p></div>`;
+    };
+    $('typeFilter').addEventListener('change', rows);
+    rows();
+  }
+
+  function paintTown(d) {
+    const t = d.town;
+    document.title = `${t.name} · Developer Sentiment · Paydirt`;
+    const evidenceFor = (r) => d.evidence.filter((e) => e.use === r.use && (e.subtype ?? '') === (r.subtype ?? ''));
+    const evidenceList = (list) => (list.length ? `<ul class="dsEvidence">${list.map((e) => `<li><span class="pill ${STANCE[e.stance] ?? ''}">${esc(cap(e.voice))} · ${esc(e.stance)}</span>
+        <span>${esc(e.summary)} <span class="muted small">${link(e.doc_url, e.doc_title)}${e.locator ? `, ${esc(e.locator)}` : ''}</span></span></li>`).join('')}</ul>` : '<p class="muted small">No evidence recorded.</p>');
+    const general = d.evidence.filter((e) => !e.use);
+    const unread = d.sources.filter((s) => s.access === 'untried' || s.access === 'blocked');
+
+    const readings = d.readings.map((r) => { const ev = evidenceFor(r); return `<article class="dsReading">
+        <header><h3>${esc(typeName(r.use, r.subtype))}</h3><span class="muted small">${r.case_count} ${r.case_count === 1 ? 'case' : 'cases'} · score ${r.score == null ? 'not set' : r.score}</span></header>
+        <dl class="dsThree"><div><dt>Council</dt><dd>${reading(r.council)}</dd></div><div><dt>Neighbors</dt><dd>${reading(r.neighbors)}</dd></div><div><dt>Outcomes</dt><dd>${reading(r.outcomes)}</dd></div></dl>
+        <p>${esc(r.summary ?? '')}</p>
+        <details><summary>Evidence (${ev.length})</summary>${evidenceList(ev)}</details></article>`; }).join('');
+
+    // A cast helps the project when it matches what the motion would do for it; motions that do neither stay plain.
+    const helped = (v, cast) => (v.favors_case == null || !['yes', 'no'].includes(cast) ? '' : (cast === 'yes') === v.favors_case ? 'pass' : 'fail');
+    const castOf = new Map(d.casts.map((c) => [`${c.vote_id}|${c.official_id}`, c.vote_cast]));
+    const votes = d.votes.length ? `<div class="table-wrap"><table class="grid dsVotes">
+        <thead><tr><th>Council member</th>${d.votes.map((v, i) => `<th title="${esc(v.motion)}">${i + 1} · ${esc(day(v.vote_date))}</th>`).join('')}</tr></thead>
+        <tbody>${d.officials.map((o) => `<tr><td><b>${esc(o.name)}</b>${o.serving ? '' : ' <span class="muted small">no longer serving</span>'}</td>
+          ${d.votes.map((v) => { const c = castOf.get(`${v.id}|${o.id}`); const tone = helped(v, c); return `<td>${c ? (tone ? `<span class="pill ${tone}">${esc(cap(c))}</span>` : esc(cap(c))) : '<span class="muted">–</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+      <ol class="dsMotions">${d.votes.map((v) => `<li><b>${esc(v.motion)}.</b> ${v.passed ? 'Passed' : 'Failed'}${v.case_name ? ` · ${esc(v.case_name)}` : ''} <span class="muted small">${link(v.doc_url, v.doc_title)}</span></li>`).join('')}</ol>
+      <p class="muted small">Green means the vote helped the project and red means it went against it. Votes on motions that neither helped nor hurt a project are left plain. A dash means the member was not seated or cast no vote.</p>`
+      : '<div class="empty"><b>No votes recorded</b></div>';
+
+    const cases = d.cases.map((c) => `<details class="dsCase"><summary><b>${esc(c.name)}</b> <span class="pill ${OUTCOME[c.outcome] ?? 'review'}">${esc(cap(c.outcome))}</span>
+        <span class="muted small">${esc(typeName(c.use, c.subtype))}${c.size_note ? ` · ${esc(c.size_note)}` : ''}</span></summary>
+        <p>${esc(c.summary ?? '')}</p>
+        <p class="muted small">${[c.address, c.file_number && `File ${c.file_number}`, c.delay_cause && `Held up by: ${words(c.delay_cause)}`].filter(Boolean).map(esc).join(' · ')}</p>
+        ${c.events.length ? `<ol class="dsTimeline">${c.events.map((e) => `<li><time>${esc(day(e.event_date, e.date_precision))}</time><span>${esc(e.note ?? cap(e.kind))} <span class="muted small">${link(e.doc_url, e.doc_title ?? '')}</span></span></li>`).join('')}</ol>` : '<p class="muted small">No dated milestones found.</p>'}
+        ${(() => { const ev = d.evidence.filter((e) => e.case_id === c.id); return ev.length ? `<h4 class="lbl">What was said</h4>${evidenceList(ev)}` : ''; })()}
+      </details>`).join('');
+
+    const permits = d.permits.years.length ? `<div class="table-wrap"><table class="grid">
+        <thead><tr><th>Report year</th><th>Permits</th><th>Median</th><th>Average</th><th>Longest</th><th>Past the deadline</th></tr></thead>
+        <tbody>${d.permits.years.map((y) => `<tr><td><b>${y.report_year}</b></td><td>${y.permits}</td><td>${y.median_days.toLocaleString()} days</td><td>${y.mean_days.toLocaleString()} days</td><td>${y.longest_days.toLocaleString()} days</td><td>${y.late} of ${y.permits}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">Days from a complete application to a decision, worked out from the dates in the town's yearly report to the state. A year with only a few permits says little.</p>`
+      : '<div class="empty"><b>No permit report read</b></div>';
+
+    const ACCESS = { open: ['pass', 'Read'], by_hand: ['pass', 'Read, downloaded by hand'], blocked: ['fail', 'Blocked'], untried: ['review', 'Not read yet'] };
+    const sources = `<div class="table-wrap"><table class="grid">
+        <thead><tr><th>Source</th><th>Status</th><th>Documents</th></tr></thead>
+        <tbody>${d.sources.map((s) => { const docs = d.documents.filter((x) => x.source_id === s.id); const a = ACCESS[s.access] ?? ACCESS.untried; return `<tr>
+          <td><b>${link(s.url, s.name)}</b>${s.note ? `<div class="muted small">${esc(s.note)}</div>` : ''}</td>
+          <td><span class="pill ${a[0]}">${a[1]}</span></td>
+          <td>${docs.length ? `<ul class="dsDocs">${docs.map((x) => `<li>${link(x.url, x.title)}${x.read_level === 'full' ? '' : ` <span class="muted small">(${x.read_level === 'summary' ? 'summary only' : 'not read'})</span>`}</li>`).join('')}</ul>` : '<span class="muted">None</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
+
+    main.innerHTML = `<section class="fitHead"><div>
+        <p class="lbl"><a href="sentiment.html">Developer Sentiment</a> · ${esc(STATUS[t.ds_status] ?? t.ds_status)}${t.ds_read_at ? ` ${esc(monthYear(t.ds_read_at))}` : ''}</p>
+        <h1 class="title">${esc(t.name)}</h1>
+        <p class="lede">What public records show about how ${esc(t.name)} has treated development, by kind of project. Every claim links to the document it came from. This reading does not change how sites are ranked.</p>
+      </div></section>
+      ${unread.length ? `<div class="fitBand warn"><b>Not everything was read.</b><span>${unread.map((s) => `${esc(s.name)} (${s.access === 'blocked' ? 'blocked' : 'not read yet'})`).join('; ')}.</span></div>` : ''}
+      <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>by development type</h2><span class="lblish">${d.readings.length} readings</span></div>
+        <div class="dsReadings">${readings || '<div class="empty"><b>No readings yet</b></div>'}</div>
+        ${general.length ? `<details><summary>About development in general (${general.length})</summary>${evidenceList(general)}</details>` : ''}</section>
+      <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>how the council voted</h2><span class="lblish">${d.votes.length} votes</span></div>${votes}</section>
+      <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>past projects</h2><span class="lblish">${d.cases.length} cases</span></div>${cases || '<div class="empty"><b>No cases found</b></div>'}</section>
+      <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>permit times</h2></div>${permits}</section>
+      <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>sources</h2><span class="lblish">${d.documents.length} documents</span></div>${sources}</section>`;
+  }
+})();
+</script>
+</body>
+</html>

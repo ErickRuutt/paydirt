@@ -1,6 +1,29 @@
 [
   {
     "date": "2026-11-28",
+    "title": "Developer Sentiment: how a town has treated development, starting with Kenmore",
+    "status": "pending",
+    "changes": [
+      {
+        "what": "A new Developer Sentiment page in the menu lists the towns Paydirt has read, with a row for each kind of development: how the council has acted, how neighbors have reacted, how past projects ended, and how long permits took. Kenmore is the first town.",
+        "why": "A site can pass zoning and still be a bad bet if the town has a record of voting similar projects down or taking years to permit them. That record is public but scattered across minutes, permit reports and news, so nobody checks it before buying."
+      },
+      {
+        "what": "Each town has its own page: the reading for each development type with the evidence behind it, how each council member voted, the past projects with their dated milestones, permit times, and every source with a link.",
+        "why": "A one-word reading is only worth trusting if you can see what it rests on. Every claim links to the document it came from, and the page says which sources were not read."
+      },
+      {
+        "what": "Readings are kept by development type and, for housing, by kind (market-rate, income-restricted, supportive, senior). There is no single score for a town, and the 0 to 100 score is blank for now.",
+        "why": "Kenmore approved market-rate apartments and voted down supportive housing twice. One number for the town would hide exactly the difference a developer needs. The score stays blank until its formula is written down and can be explained."
+      },
+      {
+        "what": "Developer Sentiment is not part of how sites are ranked.",
+        "why": "It is a judgment about a town drawn from a handful of past cases, not a measured fact about a parcel. Mixing it into ranking would move sites up or down for reasons you could not see."
+      }
+    ]
+  },
+  {
+    "date": "2026-11-28",
     "title": "Project types and counties are picked from lists; household income is a slider",
     "status": "live",
     "changes": [

@@ -26,6 +26,7 @@ import { countyOf } from './counties.js';
 import { coverage, countyList, listRequests, requestArea, AREA_KINDS, AREA_STATUSES } from './areas.js';
 import { quote, unlockCounty, listUnlocks, creditBalance, resolvePlace, SIZES } from './unlock.js';
 import { listAreas, addArea, removeArea, areaLabel } from './projectAreas.js';
+import { listTowns, getTown } from './sentiment.js';
 
 const criteria = JSON.parse(readFileSync(new URL('../criteria.json', import.meta.url)));
 const app = express();
@@ -235,6 +236,10 @@ app.post('/api/areas/requests', wrap(async (req, res) => {
 }));
 
 // ---------- Feedback (saved here, copied to Notion for review) ----------
+// Developer Sentiment: shared readings, the same for every organization.
+app.get('/api/sentiment', wrap(async (_req, res) => res.json({ towns: await listTowns() })));
+app.get('/api/sentiment/:id', wrap(async (req, res) => res.json(await getTown(req.params.id))));
+
 app.post('/api/feedback', wrap(async (req, res) => res.json(await logFeedback(req.user, req.userId, req.body ?? {}))));
 
 // ---------- Home: who you are, your projects, everything saved across them ----------
