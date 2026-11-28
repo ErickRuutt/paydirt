@@ -49,7 +49,7 @@
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   // Dates arrive as YYYY-MM-DD and are shown only as precisely as the record gives them.
   const day = (d, precision = 'day') => { if (!d) return '—'; const [y, m, dd] = d.split('-').map(Number); return precision === 'year' ? String(y) : precision === 'month' ? `${MONTHS[m - 1]} ${y}` : `${MONTHS[m - 1]} ${dd}, ${y}`; };
-  const monthYear = (iso) => { if (!iso) return ''; const x = new Date(iso); return `${MONTHS[x.getMonth()]} ${x.getFullYear()}`; };
+  const monthYear = (d) => { if (!d) return ''; const [y, m] = d.split('-').map(Number); return `${MONTHS[m - 1]} ${y}`; };
   const link = (url, text) => (/^https?:\/\//.test(url ?? '') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text));
   const score = (s) => (s == null ? '<span class="muted" title="Not scored yet">–</span>' : String(s));
   const permitText = (p) => (p ? `${p.median_days.toLocaleString()} days <span class="muted">· ${p.report_year}, ${p.permits} permits</span>` : '<span class="muted">–</span>');

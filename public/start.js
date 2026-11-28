@@ -247,7 +247,7 @@
       $('wizCount').innerHTML = `<b>${a.count.toLocaleString()}</b> loaded ${a.count === 1 ? 'site matches' : 'sites match'} so far${st.places.length ? '' : ', across everything loaded'}.${waiting ? ` ${waiting} of your places ${waiting === 1 ? 'is' : 'are'} not loaded, so ${waiting === 1 ? 'it adds' : 'they add'} nothing yet.` : ''}`;
       if (step === 2 && a.bands && $('bands')) {
         const top = Math.max(1, ...a.bands.map((x) => x.count));
-        $('bands').innerHTML = a.bands.map((x) => `<button type="button" class="wizBand" data-band="${x.lo},${x.hi ?? ''}" aria-label="${x.lo}${x.hi ? ` to ${x.hi}` : ' or more'} acres: ${x.count} sites">
+        $('bands').innerHTML = a.bands.map((x) => `<button type="button" class="wizBand" data-band="${x.lo},${x.hi ?? ''}" aria-label="${x.lo}${x.hi ? ` to ${x.hi}` : ' or more'} acres: ${x.count} ${x.count === 1 ? 'site' : 'sites'}">
           <span class="bar"><i style="height:${Math.round((x.count / top) * 100)}%"></i></span><b>${x.count.toLocaleString()}</b><small>${x.lo}${x.hi ? `–${x.hi}` : '+'} ac</small></button>`).join('');
       }
       if (step === 3 && $('loosen')) $('loosen').innerHTML = a.loosen ? `<p class="startAdvice">Only ${a.count.toLocaleString()} left. “${esc(a.loosen.label)}” is cutting the most: without it, ${a.loosen.count.toLocaleString()} sites would match.</p>` : '';
@@ -256,7 +256,7 @@
           `Where: ${st.places.length ? st.places.map((p) => esc(p.place ?? p.asked)).join(', ') : 'everywhere loaded'}`,
           `Size: ${n(st.min) != null || n(st.max) != null ? `${n(st.min) ?? 'any'} to ${n(st.max) ?? 'any'} acres` : 'any'}`,
           `Deal-breakers: ${s.requirements.filter((r) => r.field !== 'acres').map((r) => esc(r.why.replace(/\.$/, ''))).join('; ') || 'none'}`,
-          `<b>${a.count.toLocaleString()} sites match today.</b>`];
+          `<b>${a.count.toLocaleString()} ${a.count === 1 ? 'site matches' : 'sites match'} today.</b>`];
         $('reviewList').innerHTML = out.map((x) => `<li>${x}</li>`).join('');
       }
     } catch (err) { if (mine === seq) $('wizCount').textContent = `Couldn't count sites: ${err.message}`; }

@@ -18,6 +18,11 @@ const permitYears = (where, params) => all(`SELECT jurisdiction_id, report_year,
 
 export const headlineYear = (years) => years.find((y) => y.permits >= MIN_PERMITS) ?? years[0] ?? null;
 
+// The day a town was read is a calendar day, stored at midnight UTC. Sent as that day's text so a browser
+// west of UTC doesn't show the day before.
+const READ_ON = "to_char(ds_read_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS ds_read_at";
+export const asOfDay = (day) => (day ? `${day}T12:00:00` : null); // noon with no zone: the same day wherever it is read
+
 // Dates go out as text (YYYY-MM-DD) so a server in another time zone can't shift them a day.
 // Only the newest reading of each development type.
 const LATEST = `SELECT DISTINCT ON (jurisdiction_id, use, subtype) jurisdiction_id, use, subtype, as_of::text AS as_of, council, neighbors, outcomes, score, case_count, evidence_count, summary FROM ds_assessments`;
@@ -25,7 +30,7 @@ const LATEST_ORDER = 'ORDER BY jurisdiction_id, use, subtype, as_of DESC';
 
 export async function listTowns() {
   const [towns, readings, years] = await Promise.all([
-    all('SELECT id, kind, name, county_fips, ds_status, ds_read_at FROM jurisdictions ORDER BY name'),
+    all(`SELECT id, kind, name, county_fips, ds_status, ${READ_ON} FROM jurisdictions ORDER BY name`),
     all(`${LATEST} ${LATEST_ORDER}`),
     permitYears('', []),
   ]);
@@ -35,7 +40,7 @@ export async function listTowns() {
 }
 
 export async function getTown(id) {
-  const town = await one('SELECT id, kind, name, county_fips, ds_status, ds_read_at FROM jurisdictions WHERE id = ?', [id]);
+  const town = await one(`SELECT id, kind, name, county_fips, ds_status, ${READ_ON} FROM jurisdictions WHERE id = ?`, [id]);
   if (!town) throw httpError(404, 'Paydirt has not read that town.');
   const [readings, evidence, cases, events, officials, votes, casts, years, sources, documents] = await Promise.all([
     all(`${LATEST} WHERE jurisdiction_id = ? ${LATEST_ORDER}`, [id]),
@@ -85,7 +90,7 @@ export const townName = (fips, city) => (city ? titleCase(city) : `Unincorporate
 async function readingsFor(ids) {
   if (!ids.length) return new Map();
   const [towns, readings, years] = await Promise.all([
-    all('SELECT id, name, ds_status, ds_read_at FROM jurisdictions WHERE id = ANY(?)', [ids]),
+    all(`SELECT id, name, ds_status, ${READ_ON} FROM jurisdictions WHERE id = ANY(?)`, [ids]),
     all(`${LATEST} WHERE jurisdiction_id = ANY(?) ${LATEST_ORDER}`, [ids]),
     permitYears('WHERE jurisdiction_id = ANY(?)', [ids]),
   ]);
@@ -112,7 +117,7 @@ const sameAddress = (a, b) => { const n = (s) => String(s ?? '').toUpperCase().r
 // One finding ("council" or "neighbors") from the readings that match the project's type. Readings that disagree
 // across kinds of the same type (market-rate vs supportive housing) are listed kind by kind, never averaged.
 export function appetiteFinding(key, label, who, town, use, readings, extra = {}) {
-  const base = { key, label, sources: [{ label: `Developer Sentiment: ${town.name}`, url: `sentiment.html?town=${encodeURIComponent(town.id)}`, asOf: town.readAt }] };
+  const base = { key, label, sources: [{ label: `Developer Sentiment: ${town.name}`, url: `sentiment.html?town=${encodeURIComponent(town.id)}`, asOf: asOfDay(town.readAt) }] };
   const plain = use.label.replace(/^an? /, '');
   // Kinds with no evidence don't vote: one opposed kind among three unread ones is "opposed for that kind", not "mixed".
   const known = readings.filter((r) => r[who] !== 'no_evidence');
@@ -135,7 +140,7 @@ export async function sentimentFindings(project, c) {
   const use = projectUse(project.spec), id = jurisdictionKey(c.county_fips ?? '53033', c.city);
   const t = (await readingsFor([id])).get(id);
   const town = { id, name: t?.name ?? townName(c.county_fips ?? '53033', c.city), readAt: t?.ds_read_at ?? null };
-  const none = (key, label, finding, check) => ({ key, label, verdict: 'unknown', basis: 'unknown', finding, sources: t ? [{ label: `Developer Sentiment: ${town.name}`, url: `sentiment.html?town=${encodeURIComponent(id)}`, asOf: town.readAt }] : [], check });
+  const none = (key, label, finding, check) => ({ key, label, verdict: 'unknown', basis: 'unknown', finding, sources: t ? [{ label: `Developer Sentiment: ${town.name}`, url: `sentiment.html?town=${encodeURIComponent(id)}`, asOf: asOfDay(town.readAt) }] : [], check });
   const LABELS = [['government', 'Local government appetite', 'council'], ['community', 'Community appetite', 'neighbors']];
   if (t?.ds_status !== 'ready') return LABELS.map(([k, l, who]) => none(k, l, `Paydirt has not read ${town.name}'s record yet.`, who === 'council' ? `Read ${town.name}'s council minutes for votes on similar projects, or ask Paydirt to with the Feedback button.` : null));
   const readings = t.readings.filter((r) => r.use === use.key);

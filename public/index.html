@@ -124,7 +124,7 @@
   $('projects').addEventListener('click', (e) => {
     const ex = e.target.closest('[data-expand]');
     if (ex) return toggle(ex.closest('.proj'));
-    const row = e.target.closest('[data-open]');
+    const row = e.target.closest('.savedRow'); // the card itself also carries data-open (its expanded state)
     if (row) paydirtProperty.open(Number(row.dataset.open), row.dataset.pin);
   });
   // The modal tells us when something changed (status, saved), so the counts and list stay true.

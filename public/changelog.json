@@ -1,6 +1,25 @@
 [
   {
     "date": "2026-11-28",
+    "title": "Three fixes from a full walkthrough of the tool",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Clicking empty space on a project card on the home page no longer opens a broken panel reading \"invalid input syntax for type integer: NaN\".",
+        "why": "Any stray click on a project card threw up an error panel over the page. It looked like the project was broken when nothing was wrong."
+      },
+      {
+        "what": "The date a town was read for Developer Sentiment now shows the right day. Site reports were showing it a day early.",
+        "why": "Every source in a report carries a date so you can judge how fresh it is. A date that is off by a day undermines the rest."
+      },
+      {
+        "what": "Screen readers now hear \"1 site\" on the size chart and in the project summary when exactly one site matches.",
+        "why": "They read \"1 sites\". It is a small thing, but it is on the second screen a new user reaches."
+      }
+    ]
+  },
+  {
+    "date": "2026-11-28",
     "title": "Developer Sentiment shows up inside projects and site reports",
     "status": "live",
     "changes": [
