@@ -8,7 +8,11 @@
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
   const VERDICT_LABEL = { permitted: 'Permitted', conditional: 'Conditional use', prohibited: 'Not allowed', unknown: 'Unknown' };
   const VERDICT_PILL = { permitted: 'pass', conditional: 'review', prohibited: 'fail', unknown: 'unknown' };
-  const { chip: scoreChip, mapExpr: scoreMapExpr } = window.paydirtScore; // one ramp: chips, dots, legend, bars
+  const { chip: scoreChipRaw, mapExpr: scoreMapExpr, mapExprPlain, unread: scoreUnread } = window.paydirtScore; // one ramp: chips, dots, legend, bars
+  // A project whose use has no zoning answers gets a marked, colorless score everywhere on this page.
+  const unread = () => scoreUnread(project?.spec);
+  const scoreChip = (s) => scoreChipRaw(s, { unread: unread() });
+  const kindText = (p) => (p.zone_kind ? ` · ${catalog?.criteria?.zoneKinds?.[p.zone_kind] ?? p.zone_kind}` : '');
   const fmtPin = (pin) => `${String(pin).slice(0, 6)}-${String(pin).slice(6)}`;
   const siteTitle = (p) => p.address || (p.address_near ? `Near ${p.address_near}` : `Parcel ${fmtPin(p.pin)}`);
   // A Google search pre-filled with the address (or the parcel number and county when there is none).
@@ -114,6 +118,8 @@
     if (pending !== key) return; // a newer request won
     cand = r;
     map.getSource('cand')?.setData(cand);
+    if (map.getLayer('cand-pt')) map.setPaintProperty('cand-pt', 'circle-color', unread() ? mapExprPlain('score') : scoreMapExpr('score'));
+    $('candLegend').innerHTML = unread() ? '<i class="ramp plain"></i>Rank: low → high (zoning not read)' : '<i class="ramp score"></i>Candidate score: low → high';
     renderCandList();
     // Results somewhere else (another county, e.g. after unlocking it): move the map to them.
     const pts = cand.features.map((f) => f.geometry.coordinates);
@@ -139,12 +145,15 @@
         ${scoreChip(p.score)}
         <div class="rowMain">
           <span class="t">${esc(siteTitle(p))}</span>
-          <span class="m">${fmt.ac(p.acres)} · ${esc(p.zoning || 'No zone')} · ${esc(where(p))}</span>
+          <span class="m">${fmt.ac(p.acres)} · ${esc(p.zoning || 'No zone')}${esc(kindText(p))} · ${esc(where(p))}</span>
           <span class="facts">${rowFacts(p)}</span>
           ${p.hiddenFields?.length ? `<span class="hiddenWhy" title="${esc(p.hiddenBecause.join('; '))}">Hidden: ${esc(Criteria.hiddenNames(p.hiddenFields, catalog).join(', '))}</span>` : ''}
         </div>
         <button type="button" class="rowStar" data-star="${esc(p.pin)}" aria-pressed="${p.saved ? 'true' : 'false'}" title="${p.saved ? 'Saved to this project' : 'Save to this project'}" aria-label="${p.saved ? 'Unsave' : 'Save'} ${esc(siteTitle(p))}">${p.saved ? '★' : '☆'}</button>
       </li>`).join('') || `<li class="muted">${searching ? `Nothing found for “${esc($('cArea').value.trim())}”. <button type="button" class="linkBtn" data-area-dialog="${esc($('cArea').value.trim())}">Add it as a new area →</button>` : cand.uncovered?.length ? 'No sites: see above.' : 'No sites match this project.'}</li>`;
+    if (unread() && shown.length) {
+      $('cList').insertAdjacentHTML('afterbegin', `<li class="unreadNote"><b>* Zoning for ${esc(useText())} hasn’t been read.</b> Scores rank the other things you asked for. They don’t say the use is allowed: check each site’s zone.</li>`);
+    }
     if (cand.uncovered?.length) {
       // An area of this project with no parcels loaded: one notice, one way in (the "where to search" dialog).
       $('cList').insertAdjacentHTML('afterbegin', cand.uncovered.map((a) => `<li class="uncovered"><b>${esc(a)} isn’t loaded yet.</b>
@@ -398,7 +407,7 @@
       ${c.hiddenBecause.length ? `<p class="warn" data-taper="2">Not in this project's results: ${c.hiddenBecause.map(esc).join('; ')}</p>` : ''}
       <section><h2>From the web <span class="lblish">Unverified</span></h2><div id="webOut" class="muted">Loading…</div>
         <div class="btnRow"><button type="button" id="cResearchBtn">Research this parcel</button><a class="btn paper" href="${esc(webSearchUrl(c))}" target="_blank" rel="noopener">Search Google ↗</a></div><p id="cResearchMsg" class="msg"></p></section>
-      <section><h2>Why it scores ${c.score}</h2>${Criteria.checklistHtml(project, c, catalog)}</section>
+      <section><h2>Why it scores ${c.score}${unread() ? '*' : ''}</h2>${unread() ? `<p class="muted small">* Zoning for ${esc(useText())} hasn’t been read, so it is not part of this score.</p>` : ''}${Criteria.checklistHtml(project, c, catalog)}</section>
       <section><h2>On this site</h2>
         <div class="tagRow">${(c.tags ?? []).map((t) => `<span class="pill ${TAG_TONE[t] ?? ''}">${esc(TAG_TEXT[t] ?? t)}</span>`).join('') || '<span class="muted">No site tags.</span>'}</div>
         <dl><dt>Owner type</dt><dd>${esc(OWNER_TEXT[c.owner_type] ?? 'Unknown')}</dd><dt>Building value</dt><dd>${c.impr_value != null && c.acres ? `${fmt.usd(c.impr_value / c.acres)} per acre` : '—'}</dd></dl>

@@ -67,7 +67,7 @@
   const { $, esc, api, where, siteTitle, ac, date, labels, STATUSES, STATUS_TEXT } = pd;
   const id = Number(new URLSearchParams(location.search).get('id'));
   // Status filter over the rows already loaded: All, then each status.
-  let rows = [], show = 'all';
+  let rows = [], show = 'all', projectSpec = null;
   const FILTERS = [['all', 'All'], ...STATUSES.map((s) => [s, STATUS_TEXT[s]])];
   function paintFilter() {
     $('statusFilter').innerHTML = FILTERS.map(([v, t]) => {
@@ -81,7 +81,7 @@
   });
   async function load() {
     const r = await api(`/api/projects/${id}/saved`);
-    rows = r.saved;
+    rows = r.saved; projectSpec = r.project.spec;
     document.title = `${r.project.name} · Paydirt`;
     $('pName').textContent = r.project.name;
     $('pBrief').textContent = r.project.brief || '';
@@ -97,7 +97,7 @@
     $('saved').innerHTML = list.length ? `<div class="table-wrap"><table class="grid">
       <thead><tr><th>Score</th><th>Property</th><th>Status</th><th>Notes</th><th>Saved</th><th></th></tr></thead>
       <tbody>${list.map((p) => `<tr data-pin="${esc(p.pin)}">
-        <td>${p.score != null ? paydirtScore.chip(p.score) : '<span class="muted small">Hidden</span>'}</td>
+        <td>${p.score != null ? paydirtScore.chip(p.score, { unread: paydirtScore.unread(projectSpec) }) : '<span class="muted small">Hidden</span>'}</td>
         <td><button type="button" class="linkBtn titleBtn" data-view>${esc(siteTitle(p))}</button><div class="muted small">${ac(p.acres)} · ${esc(p.zoning || 'No zone')} · ${esc(where(p))}</div><div class="facts">${labels(p)}</div>
           ${p.hiddenByCriteria ? '<div class="muted small">No longer fits this project’s criteria.</div>' : ''}</td>
         <td><select data-status aria-label="Status">${STATUSES.map((s) => `<option value="${s}" ${p.status === s ? 'selected' : ''}>${STATUS_TEXT[s]}</option>`).join('')}</select></td>

@@ -63,12 +63,14 @@
 (async () => {
   const { $, esc, api, where, siteTitle, ac, date, labels, STATUS_TEXT } = pd;
   const loaded = new Map(); // project id -> saved rows
+  const unreadIds = new Set(); // projects whose use has no zoning answers: their scores are marked
+  const unreadOf = (id) => unreadIds.has(Number(id));
 
   function savedList(id, rows) {
     if (!rows.length) return `<div class="empty"><b>Nothing saved to this project yet</b><p class="muted">Open the map and tap ☆ on a parcel.</p></div>`;
     return `<ul class="savedList">${rows.map((p, i) => `<li><button type="button" class="savedRow" data-open="${id}" data-pin="${esc(p.pin)}">
         <span class="rank" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
-        ${p.score != null ? paydirtScore.chip(p.score) : '<span class="score none">–</span>'}
+        ${p.score != null ? paydirtScore.chip(p.score, { unread: unreadOf(id) }) : '<span class="score none">–</span>'}
         <span class="rowMain"><span class="t">${esc(siteTitle(p))}</span><span class="m">${ac(p.acres)} · ${esc(p.zoning || 'No zone')} · ${esc(where(p))}</span>
           <span class="facts">${labels(p)}${p.hiddenByCriteria ? '<span class="pill fail">No longer fits</span>' : ''}</span></span>
         <span class="tag ${p.status}">${esc(STATUS_TEXT[p.status] ?? p.status)}</span>
@@ -89,7 +91,7 @@
     if (!open) return;
     if (!loaded.has(id) || force) {
       box.innerHTML = '<p class="muted">Loading…</p>';
-      try { loaded.set(id, (await api(`/api/projects/${id}/saved`)).saved); }
+      try { const r = await api(`/api/projects/${id}/saved`); loaded.set(id, r.saved); if (paydirtScore.unread(r.project.spec)) unreadIds.add(id); else unreadIds.delete(id); }
       catch (e) { box.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; return; }
     }
     box.innerHTML = savedList(id, loaded.get(id));

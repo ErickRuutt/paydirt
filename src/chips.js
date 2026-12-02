@@ -1,4 +1,5 @@
 import { PREFERENCE_FIELDS, SIGNAL_LABELS, TAG_LABELS, PENDING, normalizeSpec } from './spec.js';
+import { ZONE_KINDS } from './zoneKind.js';
 
 // The criteria bar: each chip is a plain-language view over the stored spec. A chip owns a fixed set of
 // requirement fields (its Must part: hides sites) and preference fields (its Nice part: ranks sites).
@@ -7,6 +8,7 @@ export const CHIPS = [
   { key: 'size', label: 'Size', standard: true, must: ['acres'], nice: ['acres'] },
   { key: 'where', label: 'Where', standard: true, must: ['area', 'jurisdiction'], nice: [] },
   { key: 'zoning', label: 'Zoning allows your use', standard: true, must: ['zoning.sports_facility'], nice: ['zoning.sports_facility'] },
+  { key: 'zonekind', label: 'Kind of zone', standard: false, must: ['zone_kind'], nice: ['zone_kind'] },
   { key: 'site', label: "What's on the site", standard: true, must: ['vacant', 'tags_exclude'], nice: ['vacancy', 'business_on_site'] },
   { key: 'sell', label: 'Likely to sell', standard: true, must: ['owner_signals'], nice: ['owner_signals'] },
   { key: 'families', label: 'Families nearby', standard: false, must: ['hh200k_10mi'], nice: ['hh200k_10mi'] },
@@ -104,4 +106,5 @@ export const CHIP_CATALOG = {
   pending: PENDING,
   signals: SIGNAL_LABELS,
   tags: TAG_LABELS,
+  zoneKinds: ZONE_KINDS,
 };

@@ -220,7 +220,7 @@ export async function fitStatement(project, c) {
   return {
     project: { id: project.id, name: project.name, version: project.spec_version },
     use: useLabel(project),
-    site: { pin: c.pin, property_uid: c.property_uid, address: c.address, address_near: c.address_near, county_fips: c.county_fips, city: c.city, postal_city: c.postal_city, acres: c.acres, zoning: c.zoning, score: c.score, saved: c.saved, status: c.status, lat: c.lat, lng: c.lng },
+    site: { pin: c.pin, property_uid: c.property_uid, address: c.address, address_near: c.address_near, county_fips: c.county_fips, city: c.city, postal_city: c.postal_city, acres: c.acres, zoning: c.zoning, zone_kind: c.zone_kind ?? null, score: c.score, scoreUnread: !checksSportsZoning(project.spec), saved: c.saved, status: c.status, lat: c.lat, lng: c.lng },
     // "Strong fit" is only claimed outright when nothing core is unchecked.
     overall: { key: overall, label: overall === 'strong' && knownCore < core.length ? 'Strong fit so far' : OVERALL[overall] },
     argument: argument(overall, c, zoning, dealBreakers, conditions, all),

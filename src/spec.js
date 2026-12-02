@@ -3,6 +3,8 @@
 //
 // The catalog below is the only vocabulary. Unknown fields or ops are rejected, never guessed.
 
+import { ZONE_KINDS, ZONE_KIND_KEYS } from './zoneKind.js';
+
 export const SPEC_VERSION = 1;
 
 const VERDICTS = ['permitted', 'conditional', 'unknown', 'prohibited'];
@@ -50,6 +52,8 @@ export const REQUIREMENT_FIELDS = {
   acres: { label: 'Acres', type: 'range' },
   'zoning.sports_facility': { label: 'Zoning allows a sports facility', type: 'set', options: VERDICTS },
   jurisdiction: { label: 'City or unincorporated', type: 'set', options: ['city', 'unincorporated'] },
+  // The zone's general kind. Sites whose zone kind is not on record are never hidden by it.
+  zone_kind: { label: 'Kind of zone', type: 'set', options: ZONE_KIND_KEYS },
   area: { label: 'In these places (city or mailing town)', type: 'list' },
   hh200k_10mi: { label: '$200k+ households within 10 mi', type: 'min' },
   land_value_per_acre: { label: 'Assessed land value per acre', type: 'max' },
@@ -62,6 +66,8 @@ export const REQUIREMENT_FIELDS = {
 // Preferences each produce a 0–100 sub-score; the project score is their weighted average.
 export const PREFERENCE_FIELDS = {
   'zoning.sports_facility': { label: 'Zoning for a sports facility', params: { points: { permitted: 100, conditional: 67, unknown: 33, prohibited: 0 } } },
+  // 100 for the kinds the buyer picked, 0 for the others; a site whose zone kind isn't on record sits in the middle.
+  zone_kind: { label: 'Kind of zone suits the project', params: { points: { residential: 0, commercial: 0, mixed: 0, industrial: 0, rural: 0, resource: 0, unknown: 50 } } },
   acres: { label: 'Size in target range', params: { min: 13, max: 40, nearRange: 50, outOfRange: 17 } },
   vacancy: { label: 'Vacant or lightly built', params: { vacant: 100, lightlyBuilt: 48 } },
   owner_signals: { label: 'Owner likely to sell', params: { points: { held_30y: 35, held_20y: 25, no_market_sale: 25, recently_inherited: 30, inherited: 20, family_trust: 15, bought_recently: -25, out_of_state: 15, absentee: 10, mostly_land: 15 } } },
@@ -189,6 +195,7 @@ export function compileSpec(spec) {
       case 'jurisdiction':
         if (r.value.length === 1) where.push(r.value[0] === 'city' ? 'c.city IS NOT NULL' : 'c.city IS NULL');
         break;
+      case 'zone_kind': where.push(`(c.zone_kind IS NULL OR c.zone_kind = ANY(${wp(r.value)}))`); break;
       case 'area': {
         const pats = r.value.map((a) => `%${a}%`);
         where.push(`(COALESCE(c.city, '') ILIKE ANY(${wp(pats)}) OR COALESCE(c.postal_city, '') ILIKE ANY(${wp(pats)}))`);
@@ -215,6 +222,11 @@ export function compileSpec(spec) {
       case 'zoning.sports_facility': {
         const pt = p.params.points;
         e = `CASE c.sports_verdict WHEN 'permitted' THEN ${sp(pt.permitted)} WHEN 'conditional' THEN ${sp(pt.conditional)} WHEN 'prohibited' THEN ${sp(pt.prohibited)} ELSE ${sp(pt.unknown)} END`;
+        break;
+      }
+      case 'zone_kind': {
+        const pt = p.params.points;
+        e = `CASE c.zone_kind ${ZONE_KIND_KEYS.map((k) => `WHEN '${k}' THEN ${sp(pt[k])}`).join(' ')} ELSE ${sp(pt.unknown)} END`;
         break;
       }
       case 'acres':
@@ -268,6 +280,7 @@ export function failedChecks(spec, c) {
       case 'acres': ok = c.acres != null && (r.value[0] == null || c.acres >= r.value[0]) && (r.value[1] == null || c.acres <= r.value[1]); break;
       case 'zoning.sports_facility': ok = r.value.includes(c.sports_verdict ?? 'unknown'); break;
       case 'jurisdiction': ok = r.value.length !== 1 || (r.value[0] === 'city') === Boolean(c.city); break;
+      case 'zone_kind': ok = !c.zone_kind || r.value.includes(c.zone_kind); break;
       case 'area': ok = r.value.some((a) => `${c.city ?? ''} ${c.postal_city ?? ''}`.toLowerCase().includes(a.toLowerCase())); break;
       case 'hh200k_10mi': ok = (c.hh200k_10mi ?? 0) >= r.value; break;
       case 'land_value_per_acre': ok = c.acres && c.land_value != null ? c.land_value / c.acres <= r.value : false; break;
@@ -289,6 +302,7 @@ function reasonFor(r, c, tagged) {
     case 'acres': return `Size: ${c.acres == null ? 'unknown' : n1(c.acres)} acres, outside ${between(r.value)}`;
     case 'zoning.sports_facility': return `Zoning: ${VERDICT_WORDS[c.sports_verdict ?? 'unknown'] ?? c.sports_verdict}`;
     case 'jurisdiction': return r.value[0] === 'city' ? 'Where: not inside a city' : 'Where: inside a city';
+    case 'zone_kind': return `Kind of zone: ${(ZONE_KINDS[c.zone_kind] ?? c.zone_kind).toLowerCase()}`;
     case 'area': return `Where: not in ${r.value.join(', ')}`;
     case 'hh200k_10mi': return `Families nearby: fewer than ${n1(r.value)} households earning $200k+`;
     case 'land_value_per_acre': return `Land price: over $${n1(r.value)} an acre`;

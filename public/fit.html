@@ -69,7 +69,7 @@
         <h1 class="title">${esc(siteTitle(s.site))}</h1>
         <p class="muted">${ac(s.site.acres)} · ${esc(s.site.zoning || 'No zone')} · ${esc(where(s.site))}</p>
       </div>
-      <div class="fitVerdict ${OVERALL_CLASS[s.overall.key]}"><span class="lbl">Verdict</span><b>${esc(s.overall.label)}</b>${s.site.score != null ? `<span class="lblish">Score ${s.site.score}</span>` : ''}</div>
+      <div class="fitVerdict ${OVERALL_CLASS[s.overall.key]}"><span class="lbl">Verdict</span><b>${esc(s.overall.label)}</b>${s.site.score != null ? `<span class="lblish" ${s.site.scoreUnread ? `title="${esc(paydirtScore.UNREAD_NOTE)}"` : ''}>${s.site.scoreUnread ? 'Rank score' : 'Score'} ${s.site.score}${s.site.scoreUnread ? '*' : ''}</span>` : ''}</div>
     </section>
     <p class="argument">${esc(s.argument)}</p>
     ${s.dealBreakers.length ? `<section class="fitBand bad"><span class="lbl">Deal-breakers</span><ul>${s.dealBreakers.map((b) => `<li><b>${esc(b.label)}.</b> ${esc(b.text)}</li>`).join('')}</ul></section>` : ''}
@@ -127,7 +127,7 @@
     <div class="table-wrap"><table class="grid compare">
       <thead><tr><th></th>${list.map((s) => `<th><a href="fit.html?project=${projectId}&pin=${encodeURIComponent(s.site.pin)}">${esc(siteTitle(s.site))}</a>
         <div class="muted small">${ac(s.site.acres)} · ${esc(where(s.site))}</div>
-        <div class="fitVerdict sm ${OVERALL_CLASS[s.overall.key]}"><b>${esc(s.overall.label)}</b>${s.site.score != null ? ` <span class="lblish">· ${s.site.score}</span>` : ''}</div></th>`).join('')}</tr></thead>
+        <div class="fitVerdict sm ${OVERALL_CLASS[s.overall.key]}"><b>${esc(s.overall.label)}</b>${s.site.score != null ? ` <span class="lblish">· ${s.site.score}${s.site.scoreUnread ? '*' : ''}</span>` : ''}</div></th>`).join('')}</tr></thead>
       <tbody>${sections.map((sec, i) => `<tr class="secRow"><th colspan="${list.length + 1}"><span class="num">${i + 1}</span>${esc(sec.title)}</th></tr>
         ${sec.findings.map((f) => `<tr><th class="lbl">${esc(f.label)}</th>${list.map((s) => cell(s, f.key)).join('')}</tr>`).join('')}`).join('')}
         <tr class="secRow"><th colspan="${list.length + 1}">Coverage</th></tr>

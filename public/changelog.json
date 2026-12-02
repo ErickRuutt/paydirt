@@ -1,5 +1,28 @@
 [
   {
+    "date": "2026-12-02",
+    "title": "Scores stop looking like a verdict when zoning isn't read; rank by kind of zone",
+    "status": "live",
+    "changes": [
+      {
+        "what": "For any project type other than a sports facility, a site's score now shows without color and with an asterisk, on the map list, the map dots, the site panel, the home and project pages and the site report. A note at the top of the list says zoning for your use hasn't been read.",
+        "why": "Paydirt has zoning answers for sports facilities only. A green 90 on a single-family lot read as \"best commercial site\" when the score had never looked at zoning. The score is a ranking of the other things you asked for, and now it looks like one."
+      },
+      {
+        "what": "Each site can now carry the general kind of its zone: residential, business or commercial, mixed use, industrial, rural, or farm, forest or mining. It shows beside the zone code in the list.",
+        "why": "A zone code like RA-5 or CB means little unless you know the county's code. The kind says what sort of land it is at a glance."
+      },
+      {
+        "what": "You can rank or filter by kind of zone. A new project of any type other than a sports facility starts with the kinds that type usually goes in ticked in the Ranking step, and you can change them. On the map it is the \"Kind of zone\" filter.",
+        "why": "Until zoning is read for your use, this is the closest honest stand-in. In a test search for commercial land in King County, the first business-zoned site moved from 118th in the list to 1st."
+      },
+      {
+        "what": "The kind is on record for county land in King and Pierce counties, not yet for land inside cities. A site whose kind isn't on record is never hidden by this filter and ranks in the middle. The kind is not an answer on whether your use is allowed.",
+        "why": "Zone codes can't be guessed: R5 means Rural 5 in Pierce County and Residential 5 in Auburn. Paydirt gives a kind only where the county's code or zoning map says what the zone is."
+      }
+    ]
+  },
+  {
     "date": "2026-11-28",
     "title": "Three fixes from a full walkthrough of the tool",
     "status": "live",

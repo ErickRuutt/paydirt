@@ -185,6 +185,11 @@ legend { padding: 0; }
   font: 800 var(--fs-body)/1 var(--font-text); letter-spacing: var(--track-body); vertical-align: middle;
 }
 .score.none { background: var(--tag-bg); color: var(--muted); }
+/* Zoning for the project's use isn't read: the score is a rank, not a verdict, so it carries no color. */
+.score.unread { background: var(--tag-bg); color: var(--tag-fg); }
+.score.unread sup { font-size: 0.6em; line-height: 0; vertical-align: super; }
+.list li.unreadNote, .list li.unreadNote:hover { display: block; padding: var(--sp-3) var(--sp-5); background: var(--band); font-size: var(--fs-small); cursor: default; }
+.ramp.plain { min-width: 0; height: var(--sp-2); padding: 0; background: linear-gradient(90deg, #E4D8C4, #3A2A1E); }
 .list li.row > .score, .savedRow .score, .pmTitle .score { width: var(--score); height: var(--score); min-width: var(--score); padding: 0; font-size: var(--fs-h3); }
 .rank { font: 500 var(--fs-label)/var(--lh-ui) var(--font-label); letter-spacing: var(--track-label); color: var(--faint); }
 
@@ -749,6 +754,9 @@ table.compare tbody th.lbl { width: 180px; }
 .wizSlide { display: grid; gap: var(--sp-2); padding: var(--sp-3); padding-left: calc(20px + var(--sp-3) * 2); background: var(--surface); }
 .wizSlide label { font-weight: 600; }
 .wizSlide input[type=range] { width: 100%; min-height: 0; padding: 0; border: 0; background: transparent; accent-color: var(--primary); }
+.wizKindsLbl { font-weight: 600; }
+.wizKindsList { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
+.wizKindsList label { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: 400; }
 .wizTicks { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--fs-small); }
 .wizOpt { display: grid; grid-template-columns: 20px minmax(0, 1fr); flex-direction: row; align-items: start; gap: var(--sp-3); padding: var(--sp-3); background: var(--surface); cursor: pointer; }
 .wizOpt:has(input:checked) { outline: var(--rule) solid var(--fg); outline-offset: calc(-1 * var(--rule)); }

@@ -83,7 +83,7 @@ window.paydirtProperty = (() => {
     paintSave();
     dlg.querySelector('#pmName').textContent = siteTitle(c);
     dlg.querySelector('#pmMeta').textContent = `PIN ${c.pin} · ${ac(c.acres)} · ${where(c)}`;
-    dlg.querySelector('#pmScore').innerHTML = c.score != null ? paydirtScore.chip(c.score) : '';
+    dlg.querySelector('#pmScore').innerHTML = c.score != null ? paydirtScore.chip(c.score, { unread: paydirtScore.unread(project?.spec) }) : '';
     map.getSource('parcel').setData({ type: 'Feature', geometry: c.geometry, properties: {} });
     const b = new maplibregl.LngLatBounds(); eachCoord(c.geometry, (x) => b.extend(x));
     map.fitBounds(b, { padding: 70, maxZoom: 17, duration: 0 });
@@ -103,7 +103,7 @@ window.paydirtProperty = (() => {
         <p id="pmMsg" class="msg"></p>
       </section>
       ${c.hiddenBecause?.length ? `<p class="warn">No longer fits this project: ${c.hiddenBecause.map(esc).join('; ')}. It stays saved until you remove it.</p>` : ''}
-      <section><h2>Why it scores ${c.score}</h2>${paydirtCriteria.checklistHtml(project, c, catalog)}</section>
+      <section><h2>Why it scores ${c.score}${paydirtScore.unread(project?.spec) ? '*' : ''}</h2>${paydirtScore.unread(project?.spec) ? `<p class="muted small">* ${esc(paydirtScore.UNREAD_NOTE)}</p>` : ''}${paydirtCriteria.checklistHtml(project, c, catalog)}</section>
       <section><h2>On this site</h2>
         <div class="tagRow">${(c.tags ?? []).map((t) => `<span class="pill ${TAG_TONE[t] ?? ''}">${esc(TAG_TEXT[t] ?? t)}</span>`).join('') || '<span class="muted">No site tags.</span>'}</div>
         <dl><dt>Owner type</dt><dd>${esc(OWNER_TEXT[c.owner_type] ?? 'Unknown')}</dd><dt>Building value</dt><dd>${c.impr_value != null && c.acres ? `${usd(c.impr_value / c.acres)} per acre` : '—'}</dd></dl>

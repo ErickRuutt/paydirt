@@ -1,4 +1,5 @@
-import { all, pool } from './db.js';
+import { all, run, pool } from './db.js';
+import { zoneKind } from './zoneKind.js';
 import { fetchAll } from './counties.js';
 import { inside } from './towns.js';
 
@@ -58,4 +59,19 @@ export async function applyVerdicts(fips, city, q = pool) {
     FROM zoning_rules r WHERE r.jurisdiction = $1 AND r.use = $2 AND upper(r.zone) = upper(c.zoning) AND c.county_fips = $3 AND c.city IS NOT DISTINCT FROM $4`,
   [jurisdictionKey(fips, city), SPORTS_USE, String(fips), city ?? null]);
   return r.rowCount;
+}
+
+// Store each site's zone kind. Safe to rerun; one county or all.
+export async function fillZoneKinds(fips = null) {
+  const groups = await all(`SELECT county_fips, city, zoning, zone_name, count(*)::int AS n FROM candidates
+    WHERE ($1::text IS NULL OR county_fips = $1) GROUP BY 1, 2, 3, 4`, [fips]);
+  let known = 0, total = 0;
+  for (const g of groups) {
+    const kind = zoneKind(g);
+    total += g.n; if (kind) known += g.n;
+    await run(`UPDATE candidates SET zone_kind = $1 WHERE county_fips = $2 AND city IS NOT DISTINCT FROM $3
+      AND zoning IS NOT DISTINCT FROM $4 AND zone_name IS NOT DISTINCT FROM $5 AND zone_kind IS DISTINCT FROM $1`,
+    [kind, g.county_fips, g.city, g.zoning, g.zone_name]);
+  }
+  return { known, total };
 }

@@ -3,7 +3,7 @@ import { newId } from './ids.js';
 import { httpError } from './mireye.js';
 import { countyOf, countParcels } from './counties.js';
 import { fillAddresses } from './addresses.js';
-import { fillZones } from './zoneLayers.js';
+import { fillZones, fillZoneKinds } from './zoneLayers.js';
 import { fillDemand } from './demand.js';
 import { closeRequestsFor } from './areas.js';
 import { ladder, recordDatasets } from './datasets.js';
@@ -126,6 +126,7 @@ export async function loadCounty(fips, minAcres) {
   // Addresses are a nice-to-have: a failure here never undoes the unlock.
   await fillAddresses(fips).catch((e) => console.error(`Addresses for ${fips}: ${e.message}`));
   await fillZones(fips).catch((e) => console.error(`Zones for ${fips}: ${e.message}`));
+  await fillZoneKinds(fips).catch((e) => console.error(`Zone kinds for ${fips}: ${e.message}`));
   await fillDemand(fips).catch((e) => console.error(`Nearby households for ${fips}: ${e.message}`));
   return rows.length;
 }

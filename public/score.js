@@ -25,8 +25,22 @@
   // The same ramp as a MapLibre expression and a CSS gradient.
   const mapExpr = (prop = 'score') => ['interpolate', ['linear'], ['get', prop], ...STOPS.flat()];
   const cssGradient = (dir = '90deg') => `linear-gradient(${dir}, ${STOPS.map(([s, c]) => `${c} ${s}%`).join(', ')})`;
-  const chip = (score) => `<span class="score" style="background:${scoreColor(score)};color:${scoreInk(score)}">${Math.round(score)}</span>`;
+  // Zoning answers exist for one use (a sports facility). A project for any other use is ranked on everything
+  // except zoning, so its score must not look like a verdict: no color, and an asterisk.
+  const UNREAD_NOTE = 'Zoning for this use has not been read. This score ranks the other things you asked for; it does not say the use is allowed.';
+  function unread(spec) {
+    if (!spec) return false;
+    const checks = [...(spec.requirements ?? []), ...(spec.preferences ?? [])].some((x) => x.field === 'zoning.sports_facility');
+    if (checks) return false;
+    const use = spec.uses?.[0]?.use;
+    return (spec.pending ?? []).some((x) => x.key === 'other_use_zoning') || Boolean(use && use !== 'sports_facility');
+  }
+  const chip = (score, opts = {}) => (opts.unread
+    ? `<span class="score unread" title="${UNREAD_NOTE}">${Math.round(score)}<sup aria-hidden="true">*</sup><span class="vh"> (zoning not read)</span></span>`
+    : `<span class="score" style="background:${scoreColor(score)};color:${scoreInk(score)}">${Math.round(score)}</span>`);
+  // Map dots for an unread project: one brown ramp (low → high rank), never red or green.
+  const mapExprPlain = (prop = 'score') => ['interpolate', ['linear'], ['get', prop], 0, '#E4D8C4', 100, '#3A2A1E'];
 
-  window.paydirtScore = { STOPS, scoreColor, scoreInk, mapExpr, cssGradient, chip };
+  window.paydirtScore = { STOPS, scoreColor, scoreInk, mapExpr, mapExprPlain, cssGradient, chip, unread, UNREAD_NOTE };
   document.documentElement.style.setProperty('--score-gradient', cssGradient());
 })();

@@ -30,6 +30,9 @@ window.paydirtCriteria = (() => {
   const tagLabel = (catalog, t) => catalog.criteria.tags[t] ?? t;
   const signalLabel = (catalog, k) => catalog.criteria.signals[k] ?? k;
   const defaults = (catalog, field) => catalog.preferences?.[field]?.params ?? {};
+  // Kind of zone: the kinds a ranking favors, and their names.
+  const wantedKinds = (p) => Object.entries(p?.points ?? {}).filter(([k, v]) => k !== 'unknown' && v > 0).map(([k]) => k);
+  const kindNames = (catalog, keys) => keys.map((k) => catalog?.criteria?.zoneKinds?.[k] ?? k).join(', ') || 'Kind of zone';
   const range = (lo, hi) => (lo != null && hi != null ? `${fmtN(lo)}–${fmtN(hi)}` : lo != null ? `${fmtN(lo)}+` : `up to ${fmtN(hi)}`);
   const niceRange = (a = {}) => range(a.min, a.max >= OPEN ? null : a.max);
   const towns = (list) => (list.length <= 2 ? list.join(', ') : `${list.slice(0, 2).join(', ')} +${list.length - 2}`);
@@ -46,6 +49,7 @@ window.paydirtCriteria = (() => {
         return out.join(' · ') || ch.label;
       }
       case 'zoning': return `Zoning: ${(m['zoning.sports_facility'] ?? []).map((v) => ZONING_WORD[v] ?? v).join(', ')}`;
+      case 'zonekind': return kindNames(catalog, m.zone_kind ?? []);
       case 'site': {
         const out = m.vacant ? ['Vacant land only'] : [];
         for (const t of m.tags_exclude ?? []) {
@@ -64,9 +68,10 @@ window.paydirtCriteria = (() => {
     return ch.label;
   }
   // `alongside`: the Nice part shown under a Must value on the same chip.
-  function niceText(ch, alongside) {
+  function niceText(ch, alongside, catalog) {
     const p = ch.nice.params ?? {};
     switch (ch.key) {
+      case 'zonekind': return alongside ? 'these kinds rank higher' : kindNames(catalog, wantedKinds(p.zone_kind));
       case 'size': return alongside ? `best ${niceRange(p.acres)}` : `${niceRange(p.acres)} acres`;
       case 'zoning': return alongside ? 'permitted ranks higher' : 'Zoning allows your use';
       case 'site': {
@@ -84,8 +89,8 @@ window.paydirtCriteria = (() => {
   }
   // { group, text, sub, level } for one chip.
   function describe(ch, catalog) {
-    if (ch.must) return { group: 'must', text: mustText(ch, catalog), sub: ch.nice ? `${niceText(ch, true)}, ${word(catalog, ch.nice.importance)}` : '' };
-    if (ch.nice) return { group: 'nice', text: niceText(ch, false), level: word(catalog, ch.nice.importance) };
+    if (ch.must) return { group: 'must', text: mustText(ch, catalog), sub: ch.nice ? `${niceText(ch, true, catalog)}, ${word(catalog, ch.nice.importance)}` : '' };
+    if (ch.nice) return { group: 'nice', text: niceText(ch, false, catalog), level: word(catalog, ch.nice.importance) };
     return { group: 'unset', text: ch.label, sub: 'Not set' };
   }
   const oneLine = (ch, catalog) => { const t = describe(ch, catalog); return [t.text, t.sub, t.level].filter(Boolean).join(' · '); };
@@ -98,7 +103,7 @@ window.paydirtCriteria = (() => {
     for (const ch of chips) groups[describe(ch, catalog).group].push(ch);
     // One button per filter, always in the same order, reading "Name  value ▾". Whether a filter hides sites or
     // only ranks them is set inside it; the bar says only what is set.
-    const SHORT = { size: 'Size', where: 'Where', zoning: 'Zoning', site: 'On the site', sell: 'Owner', families: 'Families nearby', price: 'Land price', tagged: 'Tagged' };
+    const SHORT = { size: 'Size', where: 'Where', zoning: 'Zoning', zonekind: 'Kind of zone', site: 'On the site', sell: 'Owner', families: 'Families nearby', price: 'Land price', tagged: 'Tagged' };
     const chipBtn = (ch) => {
       const t = describe(ch, catalog), name = SHORT[ch.key] ?? ch.label;
       const groupWord = t.group === 'must' ? 'Must have' : t.group === 'nice' ? 'Nice to have' : 'Not set';
@@ -246,6 +251,22 @@ window.paydirtCriteria = (() => {
             const set = ticked(q(''), 'zone');
             if (!set.length) return { error: 'Pick at least one.' };
             return { must: { 'zoning.sports_facility': [...set, ...extra] }, niceParams: also ? np : undefined };
+          },
+        };
+      }
+      case 'zonekind': {
+        const kinds = Object.entries(catalog.criteria.zoneKinds ?? {});
+        const on = ch.must ? must.zone_kind ?? [] : ch.nice ? wantedKinds(nice.zone_kind) : [];
+        return {
+          html: checks('kind', kinds, on)
+            + '<p class="critRead">The general kind of each site’s zone. It is on record for county land in King and Pierce counties, not yet inside cities. A site whose kind isn’t on record is never hidden, and ranks in the middle. This is not an answer on whether your use is allowed.</p>',
+          alsoLabel: 'Also rank these kinds higher',
+          read(matter, also) {
+            const s = ticked(q(''), 'kind');
+            if (!s.length) return { error: 'Pick at least one kind of zone.' };
+            const np = { zone_kind: { points: Object.fromEntries([...kinds.map(([k]) => [k, s.includes(k) ? 100 : 0]), ['unknown', 50]]) } };
+            if (matter === 'nice') return { niceParams: np };
+            return { must: { zone_kind: s }, niceParams: also ? np : undefined };
           },
         };
       }
@@ -595,7 +616,7 @@ window.paydirtCriteria = (() => {
 
   // ---------- Why a parcel scores what it does ----------
   // Short chip names for "Hidden: size" labels on search results.
-  const SHORT = { size: 'size', where: 'where', zoning: 'zoning', site: "what's on the site", sell: 'likely to sell', families: 'families nearby', price: 'land price', tagged: 'only sites tagged' };
+  const SHORT = { size: 'size', where: 'where', zoning: 'zoning', zonekind: 'kind of zone', site: "what's on the site", sell: 'likely to sell', families: 'families nearby', price: 'land price', tagged: 'only sites tagged' };
   const chipOfField = (catalog, field) => catalog.criteria.chips.find((d) => d.must.includes(field));
   function hiddenNames(fields, catalog) {
     const out = [];
@@ -614,6 +635,7 @@ window.paydirtCriteria = (() => {
       case 'size': return c.acres == null ? 'Size unknown' : `${Number(c.acres).toLocaleString(undefined, { maximumFractionDigits: 1 })} acres`;
       case 'where': return c.city ? title(c.city) : `Unincorporated${c.postal_city ? ` · ${title(c.postal_city)}` : ''}`;
       case 'zoning': return VERDICT_TEXT[c.sports_verdict ?? 'unknown'] ?? c.sports_verdict;
+      case 'zonekind': return c.zone_kind ? (catalog.criteria.zoneKinds?.[c.zone_kind] ?? c.zone_kind) : 'Kind not on record, so not hidden';
       case 'site': return ch.must.vacant ? (c.present_use || 'Vacant land') : mustText(ch, catalog);
       case 'sell': return (c.signals ?? []).slice(0, 2).join(', ') || 'Yes';
       case 'families': return `${fmtN(c.hh200k_10mi ?? 0)} households earning $200k+`;

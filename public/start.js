@@ -9,6 +9,7 @@
   const RANKS = [
     ['vacancy', 'Vacant or lightly built land', 'Less to demolish and fewer people to displace.'],
     ['zoning.sports_facility', 'Zoning that allows it outright', 'A building permit beats a hearing.', 'sports'],
+    ['zone_kind', 'A kind of zone that suits it', 'Residential, business, industrial, rural. Pick the kinds below. This is not an answer on whether your use is allowed.', 'other'],
     ['acres', 'Closest to your ideal size', 'Sites in the size range you set rank above near misses.'],
     ['land_value_per_acre', 'Lower assessed land value', 'A rough guide to price; it is not an asking price.'],
     ['hh200k_10mi', 'More households nearby at an income you choose', 'For projects that depend on nearby households with money to spend. Set the income below.'],
@@ -34,8 +35,13 @@
     sports: 'Paydirt has zoning answers for this use in King County and its larger cities, and can read other places’ codes on request.',
     rest: 'Paydirt will find and rank the land. Zoning answers for this use are not read yet; each site shows its zone so you can check.',
   };
+  // Kinds of zone (the same keys as src/zoneKind.js), and the kinds each project type usually goes in.
+  // These are only the starting ticks; the buyer changes them.
+  const KINDS = [['residential', 'Residential'], ['commercial', 'Business or commercial'], ['mixed', 'Mixed use'], ['industrial', 'Industrial'], ['rural', 'Rural'], ['resource', 'Farm, forest or mining']];
+  const USE_KINDS = { multifamily: ['residential', 'mixed'], homes: ['residential'], hotel: ['commercial', 'mixed'], retail: ['commercial', 'mixed'], commercial: ['commercial', 'mixed'],
+    mixed: ['mixed', 'commercial'], industrial: ['industrial'], storage: ['commercial', 'industrial'], gas: ['commercial'], garage: ['commercial', 'mixed'], farm: ['rural', 'resource'] };
   const INCOMES = [50, 75, 100, 125, 150, 200]; // thousands of dollars: the levels the Census counts allow
-  const st = { income: 100, step: 0, use: '', useText: '', brief: '', places: [], min: '', max: '', vacant: false, zoning: 'any', juris: 'any', rank: new Set(['vacancy']), extraReqs: [], extraPrefs: [], name: '' };
+  const st = { kinds: new Set(), income: 100, step: 0, use: '', useText: '', brief: '', places: [], min: '', max: '', vacant: false, zoning: 'any', juris: 'any', rank: new Set(['vacancy']), extraReqs: [], extraPrefs: [], name: '' };
   let seq = 0, counties = null; // every county Paydirt can name, with how many sites are loaded in each
 
   const say = (t, err) => { $('startMsg').className = err ? 'msg err' : 'msg'; $('startMsg').textContent = t ?? ''; };
@@ -52,8 +58,9 @@
     if (st.use === 'sports' && st.zoning !== 'any') req.push({ field: 'zoning.sports_facility', value: st.zoning === 'outright' ? ['permitted'] : ['permitted', 'conditional', 'unknown'], why: st.zoning === 'outright' ? 'Zoning must allow it outright.' : 'Zoning must allow it, or not be ruled out yet.' });
     if (st.juris !== 'any') req.push({ field: 'jurisdiction', value: [st.juris], why: st.juris === 'city' ? 'Inside a city only.' : 'Unincorporated county land only.' });
     if (withAreas && st.places.length) req.push({ field: 'area', value: st.places.map((p) => p.asked), why: 'Places you chose when setting up the project.' });
-    const picks = [...st.rank].filter((f) => f !== 'zoning.sports_facility' || st.use === 'sports');
-    for (const f of picks) pref.push({ field: f, weight: Math.round(100 / picks.length), ...(f === 'acres' && n(st.min) != null ? { params: { min: n(st.min), max: n(st.max) ?? 1000 } } : {}), ...(f === 'hh200k_10mi' ? { params: { income: st.income } } : {}), why: RANKS.find((r) => r[0] === f)[2] });
+    const picks = [...st.rank].filter((f) => (f !== 'zoning.sports_facility' || st.use === 'sports') && (f !== 'zone_kind' || (st.use !== 'sports' && st.kinds.size)));
+    const kindPoints = () => ({ points: Object.fromEntries([...KINDS.map(([k]) => [k, st.kinds.has(k) ? 100 : 0]), ['unknown', 50]]) });
+    for (const f of picks) pref.push({ field: f, weight: Math.round(100 / picks.length), ...(f === 'acres' && n(st.min) != null ? { params: { min: n(st.min), max: n(st.max) ?? 1000 } } : {}), ...(f === 'hh200k_10mi' ? { params: { income: st.income } } : {}), ...(f === 'zone_kind' ? { params: kindPoints() } : {}), why: RANKS.find((r) => r[0] === f)[2] });
     const pending = st.use && st.use !== 'sports' && useLabel() !== 'your project' ? [{ key: 'other_use_zoning', value: `zoning that allows ${useLabel()}` }] : [];
     // The type is saved so Developer Sentiment can pick the reading for it; a typed-in use has no key.
     const uses = st.use && st.use !== 'other' ? { uses: [{ use: st.use === 'sports' ? 'sports_facility' : st.use, role: 'primary' }] } : {};
@@ -68,6 +75,11 @@
       <datalist id="incomeTicks">${INCOMES.map((k, i) => `<option value="${i}" label="$${k}k"></option>`).join('')}</datalist>
       <div class="wizTicks" aria-hidden="true">${INCOMES.map((k) => `<span>$${k}k</span>`).join('')}</div>
     </div>`;
+
+  // The kinds of zone to rank higher. Known for county land in King and Pierce; elsewhere a site ranks in the middle.
+  const kindPicker = () => `<div class="wizSlide wizKinds"><span class="wizKindsLbl">Rank these kinds of zone higher</span>
+      <div class="wizKindsList">${KINDS.map(([k, t]) => `<label><input type="checkbox" name="kind" value="${k}" ${st.kinds.has(k) ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div>
+      <small class="muted">The kind is on record for county land in King and Pierce counties, not yet inside cities. Sites without one rank in the middle.</small></div>`;
 
   // ---------- Steps ----------
   const opt = (name, value, cur, title, sub) => `<label class="wizOpt"><input type="${name === 'rank' ? 'checkbox' : 'radio'}" name="${name}" value="${esc(value)}" ${cur ? 'checked' : ''}><span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`;
@@ -110,7 +122,7 @@
       <div id="loosen"></div>`,
     () => `<h2 class="wizQ">What should rank sites higher?</h2>
       <p class="muted">Pick up to three. These never hide a site; they decide the order.</p>
-      <div class="wizOpts">${RANKS.filter((r) => !r[3] || st.use === 'sports').map(([f, t, s]) => opt('rank', f, st.rank.has(f), t, s) + (f === 'hh200k_10mi' && st.rank.has(f) ? incomeSlider() : '')).join('')}</div>
+      <div class="wizOpts">${RANKS.filter((r) => !r[3] || (r[3] === 'sports') === (st.use === 'sports')).map(([f, t, s]) => opt('rank', f, st.rank.has(f), t, s) + (f === 'hh200k_10mi' && st.rank.has(f) ? incomeSlider() : '') + (f === 'zone_kind' && st.rank.has(f) ? kindPicker() : '')).join('')}</div>
       <div class="wizReview"><p class="lbl">Your project</p><ul id="reviewList"></ul>
         <div class="startCreate"><label>Project name <input id="startName" type="text" maxlength="120" value="${esc(st.name || defaultName())}"></label></div></div>`,
   ];
@@ -153,19 +165,24 @@
     const b = $('wizBody');
     b.onchange = (e) => {
       const t = e.target;
-      if (t.name === 'use') { st.use = t.value; $('useTextRow').hidden = st.use !== 'other'; $('useNote').textContent = useNote(); say(''); if (st.use === 'other') $('useText').focus(); }
+      if (t.name === 'use') { st.use = t.value;
+        // Start from the kinds of zone this type usually goes in, ranked by default (it never hides a site).
+        st.kinds = new Set(USE_KINDS[st.use] ?? []);
+        if (st.kinds.size && st.rank.size < 3) st.rank.add('zone_kind'); else if (!st.kinds.size) st.rank.delete('zone_kind');
+        $('useTextRow').hidden = st.use !== 'other'; $('useNote').textContent = useNote(); say(''); if (st.use === 'other') $('useText').focus(); }
       else if (t.name === 'county') {
         if (t.checked) addPlace(t.value);
         else { const c = counties.find((x) => `${x.name}, ${x.state}` === t.value); st.places = st.places.filter((p) => !(p.asked === t.value || (p.whole && p.fips === c?.fips))); paint(); }
         return;
       }
+      else if (t.name === 'kind') { t.checked ? st.kinds.add(t.value) : st.kinds.delete(t.value); }
       else if (t.name === 'zoning') st.zoning = t.value;
       else if (t.name === 'juris') st.juris = t.value;
       else if (t.id === 'dbVacant') st.vacant = t.checked;
       else if (t.name === 'rank') {
         if (t.checked && st.rank.size >= 3) { t.checked = false; say('Three at most: untick one first.', true); return; }
         t.checked ? st.rank.add(t.value) : st.rank.delete(t.value); say('');
-        if (t.value === 'hh200k_10mi') { paint(); return; } // show or hide its income slider
+        if (t.value === 'hh200k_10mi' || t.value === 'zone_kind') { paint(); return; } // show or hide its slider or kind list
       } else return;
       count();
     };

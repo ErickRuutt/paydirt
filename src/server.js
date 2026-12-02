@@ -160,7 +160,7 @@ app.get('/api/projects/:id/saved', wrap(async (req, res) => {
     FROM project_properties pp JOIN candidates c ON c.property_uid = pp.property_uid WHERE pp.project_id = ? AND pp.saved ORDER BY pp.saved_at DESC`, [p.id]);
   const scored = rows.length ? await projectCandidates(p, { pins: rows.map((r) => r.pin).join(','), limit: 1000 }) : { features: [] };
   const byPin = new Map(scored.features.map((f) => [f.properties.pin, f.properties]));
-  res.json({ project: { id: p.id, project_uid: p.project_uid, name: p.name, brief: p.brief, spec_version: p.spec_version },
+  res.json({ project: { id: p.id, project_uid: p.project_uid, name: p.name, brief: p.brief, spec_version: p.spec_version, spec: p.spec },
     saved: rows.map((r) => ({ ...r, ...(byPin.get(r.pin) ?? {}), status: r.status, hiddenByCriteria: !byPin.has(r.pin) })) });
 }));
 

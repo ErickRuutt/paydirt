@@ -156,13 +156,13 @@ export async function reviewParcel(project, pin, { status, notes }, user) {
 // Saved properties across an organization's projects (the home page), newest first.
 export async function orgSaved(orgUid, limit = 200) {
   return all(`SELECT pp.pp_uid, pp.property_uid, pp.status, pp.notes, pp.saved_at, pp.updated_at, pp.project_id, p.name AS project_name,
-      c.pin, c.address, c.address_near, c.county_fips, c.city, c.postal_city, c.acres, c.zoning, c.sports_verdict, c.tags
+      c.pin, c.address, c.address_near, c.county_fips, c.city, c.postal_city, c.acres, c.zoning, c.zone_kind, c.sports_verdict, c.tags
     FROM project_properties pp JOIN projects p ON p.id = pp.project_id JOIN candidates c ON c.property_uid = pp.property_uid
     WHERE pp.org_uid = ? AND pp.saved AND NOT p.archived ORDER BY pp.saved_at DESC NULLS LAST LIMIT ${Number(limit)}`, [orgUid]);
 }
 
 // ---------- Candidates scored for a project ----------
-const LIST_COLS = `c.pin, c.property_uid, c.address, c.address_near, c.county_fips, c.city, c.postal_city, c.acres, c.zoning, c.sports_verdict, c.present_use,
+const LIST_COLS = `c.pin, c.property_uid, c.address, c.address_near, c.county_fips, c.city, c.postal_city, c.acres, c.zoning, c.zone_kind, c.sports_verdict, c.present_use,
   c.years_held, c.signals, c.hh200k_10mi, c.hh_income_10mi, c.share200k_10mi, c.land_value, c.lat, c.lng, c.tags, c.businesses, c.owner_type,
   c.out_of_state, c.absentee`;
 

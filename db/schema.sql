@@ -559,3 +559,7 @@ CREATE TABLE IF NOT EXISTS ds_assessments (
   method_version INTEGER NOT NULL,          -- 0 = written by hand
   PRIMARY KEY (jurisdiction_id, use, subtype, as_of)
 );
+
+-- The general kind of the zone (residential, commercial, mixed, industrial, rural, resource), only where the
+-- zone's meaning is on record (src/zoneKind.js). NULL = not on record.
+ALTER TABLE candidates ADD COLUMN IF NOT EXISTS zone_kind TEXT;
