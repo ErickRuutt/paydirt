@@ -62,3 +62,26 @@ says what the rules are; that page says what the values are. `public/styles.css`
 - Are labels mono and everything else Inter Tight?
 - Does every value come from a token in docs/design-system.md?
 - Would it pass the "obviously made by AI" test?
+
+
+## Revision, Dec 2026: quieter marks
+
+Erick reviewed the app on 2026-12-04 and found it busy and "so square". The people using Paydirt are
+around 50. He pointed at a CRM he uses as a reference for principles, not for its look. The principles
+taken from it, in Paydirt's own colors and type:
+
+1. **Fewest fields that let someone move forward.** A screen asks for what it needs now; the rest is set
+   later, where it is used.
+2. **A focused task opens in a window over a dimmed page.** One title, the fields, one primary action.
+3. **Space and soft surfaces separate things; lines are thin and light.** The 2px dark rule is gone
+   (`1px solid var(--line-strong)`, or `--line` between panes). Rows are still separated by spacing.
+4. **Soft corners on anything you touch and on surfaces** (`--r` 8, `--r-sm` 6, `--r-lg` 12 for windows).
+   This replaces "nothing round".
+5. **Labels are plain lettering**: 13px, the text face, ordinary case, muted. No mono, no capitals.
+6. **One accent per view**: green marks the primary action and the current tab; gold stays on the
+   wordmark, the title chip and key numbers.
+7. **Controls are always visible.** Nothing important appears only on hover. Type in a focused window is
+   a step larger (16 to 18px).
+
+Unchanged: the palette, the dark rail, Inter Tight, no shadows, no gradients, tabular numbers.
+Where this section and the rules above disagree, this section wins.

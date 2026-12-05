@@ -2,7 +2,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { one, run, pool } from '../src/db.js';
-import { createProject, updateProject, getProject, previewCount, projectCandidates, projectCandidate } from '../src/projects.js';
+import { createProject, updateProject, getProject, previewCount, previewLargest, projectCandidates, projectCandidate } from '../src/projects.js';
 
 const org = await one('SELECT org_uid FROM projects WHERE id = 1');
 const user = { uid: null, orgUid: org.org_uid };
@@ -100,6 +100,9 @@ test('town names in a spec become the project\'s areas, and the search stays ins
   assert.ok(res.total > 0);
   assert.ok(res.features.every((f) => f.properties.county_fips === '53033' && /redmond/i.test(`${f.properties.city} ${f.properties.postal_city}`)));
   assert.equal(await previewCount(p, p.spec, { hidePassed: false }), res.total);
+  // The site named beside the count is one of the matches, and the largest of them.
+  const big = await previewLargest(p, p.spec);
+  assert.equal(Number(big.acres), Math.max(...res.features.map((f) => Number(f.properties.acres))));
   // A parcel outside the project's areas says so when opened directly.
   const out = await one("SELECT pin FROM candidates WHERE excluded IS NULL AND acres BETWEEN 5 AND 80 AND COALESCE(city, '') NOT ILIKE '%redmond%' AND COALESCE(postal_city, '') NOT ILIKE '%redmond%' LIMIT 1");
   assert.deepEqual((await projectCandidate(p, out.pin)).hiddenFields, ['area']);

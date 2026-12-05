@@ -99,6 +99,22 @@ export async function updateProject(id, { name, brief, spec, changeNote = '', ba
 
 // How many sites a draft spec would show, without scoring or fetching rows (the chip editor's "Show N sites").
 export async function previewCount(project, spec, { hidePassed } = {}) {
+  const { where, params } = previewWhere(project, spec, { hidePassed });
+  const row = await one(`SELECT count(*)::int AS n FROM candidates c
+    LEFT JOIN project_properties r ON r.property_uid = c.property_uid AND r.project_id = ${Number(project.id)}
+    WHERE ${where.join(' AND ')}`, params);
+  return row.n;
+}
+
+// The largest site a draft spec would show: one real row to put beside the count. Not scored.
+export async function previewLargest(project, spec) {
+  const { where, params } = previewWhere(project, spec);
+  return (await one(`SELECT c.pin, c.address, c.acres, c.zoning, c.city, c.postal_city FROM candidates c
+    LEFT JOIN project_properties r ON r.property_uid = c.property_uid AND r.project_id = ${Number(project.id)}
+    WHERE ${where.join(' AND ')} ORDER BY c.acres DESC NULLS LAST, c.pin LIMIT 1`, params)) ?? null;
+}
+
+function previewWhere(project, spec, { hidePassed } = {}) {
   const { spec: s, errors } = normalizeSpec(spec);
   if (errors.length) throw Object.assign(new Error(errors.join(' ')), { status: 400 });
   const k = compileSpec(s);
@@ -108,10 +124,7 @@ export async function previewCount(project, spec, { hidePassed } = {}) {
   const scope = s.requirements.some((r) => r.field === 'area') ? null : areaFilter(project.areas);
   if (scope) { where.push(scope.sql); params.push(...scope.params); }
   if (hidePassed) where.push("COALESCE(r.status, 'new') <> 'rejected'");
-  const row = await one(`SELECT count(*)::int AS n FROM candidates c
-    LEFT JOIN project_properties r ON r.property_uid = c.property_uid AND r.project_id = ${Number(project.id)}
-    WHERE ${where.join(' AND ')}`, params);
-  return row.n;
+  return { where, params };
 }
 
 export async function projectHistory(id) {

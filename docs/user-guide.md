@@ -3,7 +3,7 @@
 A working draft. Each section is written from using the live site, and says when it was last checked.
 Sections not yet walked are listed at the end, so nothing here is guessed.
 
-Last checked: Nov 28, 2026. Source walkthrough: `docs/walkthroughs/2026-11-28-commercial-space-kenmore.md`.
+Last checked: Nov 28, 2026 (Start a project: Dec 4, 2026, on a local copy). Source walkthrough: `docs/walkthroughs/2026-11-28-commercial-space-kenmore.md`.
 
 ## What Paydirt does
 
@@ -29,32 +29,48 @@ Feedback and "What's new" (the change log) sit at the bottom of the menu.
 
 ## Start a project
 
-The Projects page opens on a new project. There are five steps. A count under each step shows how many
-loaded sites still match, so you can see what each answer costs you.
+The Projects page has your projects in a list beside the menu. "New project" is at the top of that list.
+A thin bar along the bottom of the page shows how much land is loaded and your credits.
 
-1. **What you're building.** Pick a type: multifamily, single-family, hotel, retail, office or commercial,
-   mixed-use, industrial, self-storage, gas station, parking, sports facility, farm, or "Something else".
-   Paydirt has zoning answers for sports facilities only. For other types it tells you so here, and shows
-   each site's zone so you can check it yourself.
-2. **Where.** Tick one or more counties, or type one town and press Add. A town shows as "Loaded" when its
-   county's parcels are in Paydirt. Pick nothing to search everywhere that is loaded.
-3. **How much land.** Type a minimum and maximum in acres, or click a bar in the chart to use that range.
-   Leave either side empty for no limit.
-4. **Deal-breakers.** These hide sites. There are two: vacant land only, and whether the land must be
-   inside a city or in unincorporated county. A hint tells you which of your answers is cutting the most.
-5. **Ranking.** Pick up to three things that should push a site up the list: vacant or lightly built land,
-   closest to your ideal size, lower assessed land value, more households nearby at an income you choose,
-   and owners who may be open to selling. These never hide a site.
+"New project" opens a window in front of the page. It asks "What are you building?" and shows one
+sentence with three blanks:
 
-The last step shows a summary and a name you can edit. "Create project and see sites" takes you to the
-map.
+> I'm building **what** in **any town or county**, on **any number of** acres.
+
+Click a blank to fill it in, then press Done.
+
+- **What.** Pick a type of project, or "Something else" and say what it is. This is the only blank you
+  must fill.
+- **Where.** Add one town or county, or several. Paydirt says whether each is loaded. Leave it empty to
+  search everywhere that is loaded.
+- **Acres.** A smallest size, a largest size, or both.
+
+Once you have picked what you're building, an "Add" line appears under the sentence. Each item adds a
+few words to the sentence, and you can remove it again:
+
+- **City or county land.** Inside a city only, or unincorporated county land only.
+- **Vacant land only.** Hides anything the assessor lists with a use or a building.
+- **Household income nearby.** Ranks sites higher when more households within 10 miles earn at least the
+  income you pick. It never hides a site.
+- **Zoning that allows it.** Offered for sports facilities only, the one type with zoning answers.
+
+**In your own words.** Click "say it in your own words", type a description and press "Fill it in".
+Paydirt reads it (about 30 seconds) and fills in the sentence. Check the blanks and change any that are
+wrong. Things you asked for that no data supports yet, such as drive time or land that is listed for
+sale, are shown on a line that starts "Not checked yet". They are kept on the project but do not filter
+anything.
+
+The bottom of the window shows how many loaded sites match and names the largest one, with its acres,
+zone and town. Press "Create project" to go to the map. How sites are ranked, and any other
+deal-breakers, are set on the map.
+
+Paydirt has zoning answers for sports facilities only. For other types, each site shows its zone so you
+can check it yourself.
 
 **Good to know**
 
 - In King County, Paydirt holds parcels of 5 acres and up. A size range below that returns no sites. That
   means the smaller parcels aren't loaded, not that there are none.
-- You can skip the steps with "Skip the steps and set filters on the map", or paste a written brief and
-  let Paydirt fill the steps in.
 
 ## Read the results
 
@@ -166,7 +182,6 @@ changes a site's score, rank or verdict.
 
 These parts of the tool have not been walked for this guide:
 
-- Pasting a brief to fill in the steps
 - The map's filter bar, "Where to search", layers, history and undo
 - The Areas page: unlocking a county with credits and requesting an area
 - Credits: what they cost and how to get more

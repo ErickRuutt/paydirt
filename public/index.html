@@ -12,8 +12,7 @@
 <link rel="stylesheet" href="styles.css">
 <script>/* Apply the saved theme before first paint to avoid a flash. */ try { const t = localStorage.getItem('paydirt.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* storage blocked */ }</script>
 </head>
-<body class="page">
-
+<body class="page shell">
 <nav class="sidenav" aria-label="Main">
   <a href="index.html" class="wordmark" title="Your projects">Pay<span>dirt</span></a>
   <div class="navLinks"><a href="index.html" aria-current="page">Projects</a><a href="map.html" id="navMap">Map</a><a href="project.html" id="navSaved">Saved</a><a href="areas.html">Areas</a><a href="sentiment.html">Sentiment</a></div>
@@ -26,27 +25,52 @@
   </div>
 </nav>
 
-<main class="page-in">
-  <section class="block" id="startBox">
-    <div class="block-head"><h1 class="title"><i class="tilt" aria-hidden="true"></i>new project</h1></div>
-    <div class="startOne" id="wiz">
-      <ol id="wizSteps" class="wizSteps" aria-label="Steps"></ol>
-      <div id="wizBody" class="wizBody"></div>
-      <p id="wizCount" class="wizCount" role="status" aria-live="polite"></p>
-      <div class="startActions">
-        <button id="wizBack" type="button" class="secondary" hidden>Back</button>
-        <button id="wizNext" type="button">Next</button>
-        <button type="button" class="expert linkish" data-blank>Skip the steps and set filters on the map →</button>
-      </div>
-      <p id="startMsg" class="msg" role="status"></p>
-    </div>
-  </section>
+<aside class="projBar" aria-label="Your projects">
+  <div class="projBarHead"><span class="lbl">Projects</span><span id="projCount" class="lblish"></span></div>
+  <button type="button" class="projPick" id="newPick" data-pick="new"><span class="t">+ New project</span></button>
+  <ul id="projNav" class="projNav"><li class="muted small">Loading…</li></ul>
+</aside>
 
-  <section class="block">
-    <div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>projects</h2><span id="projCount" class="lblish"></span></div>
-    <div id="projects" class="projList"><p class="muted">Loading…</p></div>
-  </section>
-</main>
+<div class="shellMain">
+  <div class="tabs shellTabs" id="tabsProj">
+    <button type="button" aria-selected="true">Overview</button>
+    <a id="tabMap" href="map.html">Map</a>
+    <a id="tabSaved" href="project.html">Saved</a>
+  </div>
+  <main class="shellBody">
+    <section class="block" id="projView">
+      <div id="projects"></div>
+    </section>
+  </main>
+</div>
+
+<aside class="sumBar" aria-label="Summary">
+  <div id="sumProj" class="sumIn"></div>
+</aside>
+
+<footer class="statusBar"><span id="statLoaded">&nbsp;</span><span id="statOrg"></span></footer>
+
+<dialog id="newDlg" class="newDlg" aria-labelledby="newTitle">
+  <div class="fbHead"><h2 id="newTitle" class="title"><i class="tilt" aria-hidden="true"></i>What are you building?</h2>
+    <button type="button" class="ghost" id="newClose" title="Close (Esc)">Close ✕</button></div>
+  <div class="newBody" id="startBox">
+    <p id="sent" class="sent"></p>
+    <div id="sEdit" class="sEdit" hidden></div>
+    <p id="sAdd" class="sLine" hidden></p>
+    <p id="heard" class="sLine" hidden></p>
+    <p id="sayLine" class="sLine">Or <button type="button" class="linkBtn" id="sayOpen">say it in your own words</button> and Paydirt fills this in.</p>
+    <div id="sayPane" class="startOne" hidden>
+      <label for="startText">In your own words</label>
+      <textarea id="startText" rows="3" placeholder="Commercial space in Kenmore, 2 to 10 acres, inside the city, near higher-income households."></textarea>
+      <div class="startActions"><button id="startGo" type="button" class="secondary">Fill it in</button></div>
+    </div>
+    <p id="sumMsg" class="msg" role="status"></p>
+  </div>
+  <div class="fbFoot newFoot" id="newFoot">
+    <div class="newCount"><p><b id="sumCount"></b> <span id="sumSub" role="status" aria-live="polite"></span></p><p id="sumTop" class="sumTop"></p><p id="sumLoosen" class="muted small"></p></div>
+    <button id="sumCreate" type="button" disabled>Create project</button>
+  </div>
+</dialog>
 
 <div id="signin" hidden><div class="signinCard"><h1>Pay<span style="color:var(--accent)">dirt</span></h1><p class="sub">Sign in to continue. Access is by invitation.</p><div id="signinBox"></div></div></div>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -79,68 +103,79 @@
       </button></li>`).join('')}</ul>`;
   }
 
-  async function toggle(card, force) {
-    const id = Number(card.dataset.id);
-    const open = force ?? card.dataset.open !== 'true';
-    card.dataset.open = String(open);
-    const btn = card.querySelector('[data-expand]');
-    btn.setAttribute('aria-expanded', String(open));
-    btn.querySelector('span').textContent = open ? 'Hide saved' : 'Show saved';
-    const box = card.querySelector('.projSaved');
-    box.hidden = !open;
-    if (!open) return;
-    if (!loaded.has(id) || force) {
-      box.innerHTML = '<p class="muted">Loading…</p>';
-      try { const r = await api(`/api/projects/${id}/saved`); loaded.set(id, r.saved); if (paydirtScore.unread(r.project.spec)) unreadIds.add(id); else unreadIds.delete(id); }
-      catch (e) { box.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; return; }
+  let projects = [];
+  const pick = () => (location.hash.match(/^#p(\d+)$/) ? Number(location.hash.slice(2)) : projects[0]?.id ?? null);
+  const dlg = $('newDlg');
+  const openNew = () => { if (!dlg.open) { dlg.showModal(); dlg.querySelector('.sField')?.focus(); } };
+  $('newClose').onclick = () => dlg.close();
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+
+  // The project list beside the menu. One is open at a time; "New project" is the other choice.
+  function paintNav() {
+    const cur = pick();
+    $('projNav').innerHTML = projects.map((p) => `<li><button type="button" class="projPick" data-pick="${p.id}" aria-current="${cur === p.id}">
+        <span class="t">${esc(p.name)}</span><span class="m">${p.saved} saved · ${date(p.last_activity ?? p.updated_at)}</span></button></li>`).join('')
+      || '<li class="muted small">No projects yet.</li>';
+  }
+
+  async function show() {
+    const cur = pick(), p = projects.find((x) => x.id === cur);
+    paintNav();
+    if (!p) { // nothing to show yet: say so, and offer the one thing to do
+      $('tabsProj').hidden = true; $('sumProj').innerHTML = '';
+      $('projects').innerHTML = '<div class="empty"><b>No projects yet</b><p class="muted">Say what you’re building and Paydirt finds and ranks the sites.</p><p><button type="button" data-new>New project</button></p></div>';
+      return;
     }
-    box.innerHTML = savedList(id, loaded.get(id));
-    window.paydirtTaper?.apply(box);
+    $('tabsProj').hidden = false;
+    $('tabMap').href = `map.html?project=${p.id}`; $('tabSaved').href = `project.html?id=${p.id}`;
+    $('projects').innerHTML = `<article class="proj" data-id="${p.id}">
+        <h1 class="title"><i class="tilt" aria-hidden="true"></i>${esc(p.name)}</h1>
+        ${p.brief ? `<p class="brief">${esc(p.brief)}</p>` : ''}
+        <div class="projSaved"><p class="muted">Loading…</p></div>
+      </article>`;
+    $('sumProj').innerHTML = `<span class="lbl">Saved sites</span>
+      <div class="keyNum"><span class="big">${p.saved}</span></div>
+${p.shortlisted ? `<p class="muted">${p.shortlisted} on the shortlist</p>` : ''}`;
+    const box = $('projects').querySelector('.projSaved');
+    try {
+      if (!loaded.has(p.id)) { const r = await api(`/api/projects/${p.id}/saved`); loaded.set(p.id, r.saved); if (paydirtScore.unread(r.project.spec)) unreadIds.add(p.id); else unreadIds.delete(p.id); }
+      if (pick() !== p.id) return; // another project was picked while this one loaded
+      box.innerHTML = savedList(p.id, loaded.get(p.id));
+      window.paydirtTaper?.apply(box);
+    } catch (e) { box.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
   }
 
   async function load() {
     const h = await api('/api/home');
+    projects = h.projects;
     $('orgName').textContent = h.org?.name ?? '';
-    $('projCount').textContent = `${h.projects.length} active · ${h.saved.length} saved`;
-    $('projects').innerHTML = h.projects.map((p) => `
-      <article class="proj" data-id="${p.id}" data-open="false">
-        <div class="projHead">
-          <div class="projMain">
-            <div class="card-top"><h3>${esc(p.name)}</h3><span class="lblish">v${p.spec_version}</span></div>
-            <p class="brief" data-taper="2">${esc(p.brief || 'No brief yet.')}</p>
-            <dl class="stats"><div><dt>Shortlist</dt><dd>${p.shortlisted}</dd></div><div><dt>Criteria</dt><dd>${p.criteria}</dd></div><div><dt>Updated</dt><dd>${date(p.last_activity ?? p.updated_at)}</dd></div></dl>
-          </div>
-          <div class="projSide">
-            <div class="keyNum"><span class="big">${p.saved}</span><span class="lbl">saved</span></div>
-            <div class="btnCol">
-              <a class="btn" href="map.html?project=${p.id}">Open map</a>
-              <button type="button" class="paper" data-expand aria-expanded="false"><span>Show saved</span> <i aria-hidden="true">▾</i></button>
-            </div>
-          </div>
-        </div>
-        <div class="projSaved" hidden></div>
-      </article>`).join('') || '<div class="empty"><b>No projects yet</b><p class="muted">Describe the site you want in the box above and Paydirt ranks every parcel for it.</p></div>';
-    window.paydirtTaper?.apply($('projects'));
+    $('projCount').textContent = `${h.projects.length} active`;
+    $('statOrg').textContent = [h.org?.name, h.credits != null ? `${Number(h.credits).toLocaleString()} ${h.credits === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean).join(' · ');
   }
+  // What is loaded, for the bar along the bottom.
+  api('/api/counties').then(({ counties }) => {
+    const on = counties.filter((c) => c.sites > 0), n = on.reduce((t, c) => t + c.sites, 0);
+    $('statLoaded').innerHTML = `${n.toLocaleString()} sites loaded in ${on.length} ${on.length === 1 ? 'county' : 'counties'} · <a href="areas.html">Areas</a>`;
+  }).catch(() => {});
 
+  document.querySelector('.projBar').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick]'); if (!b) return;
+    if (b.dataset.pick === 'new') openNew(); else location.hash = `p${b.dataset.pick}`;
+  });
+  window.addEventListener('hashchange', show);
   $('projects').addEventListener('click', (e) => {
-    const ex = e.target.closest('[data-expand]');
-    if (ex) return toggle(ex.closest('.proj'));
-    const row = e.target.closest('.savedRow'); // the card itself also carries data-open (its expanded state)
+    if (e.target.closest('[data-new]')) return openNew();
+    const row = e.target.closest('.savedRow');
     if (row) paydirtProperty.open(Number(row.dataset.open), row.dataset.pin);
   });
   // The modal tells us when something changed (status, saved), so the counts and list stay true.
-  document.addEventListener('paydirt:changed', async (e) => {
-    const openIds = [...document.querySelectorAll('.proj[data-open="true"]')].map((c) => c.dataset.id);
-    loaded.clear(); await load();
-    for (const id of openIds) { const c = document.querySelector(`.proj[data-id="${id}"]`); if (c) await toggle(c, true); }
-  });
+  document.addEventListener('paydirt:changed', async () => { loaded.clear(); await load(); await show(); });
 
   try {
     await load();
-    // Open the first project by default so saved properties are one glance away.
-    const first = document.querySelector('.proj'); if (first) await toggle(first, true);
-  } catch (e) { $('projects').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
+    await show(); // the most recent project, unless the address names one
+    if (!projects.length || location.hash === '#new') openNew();
+  } catch (e) { $('projNav').innerHTML = `<li class="msg err">${esc(e.message)}</li>`; }
 })();
 </script>
 </body>

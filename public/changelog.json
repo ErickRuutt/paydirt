@@ -1,5 +1,36 @@
 [
   {
+    "date": "2026-12-04",
+    "title": "Start a project with one sentence; a new layout for the Projects page",
+    "status": "live",
+    "changes": [
+      {
+        "what": "\"New project\" now opens a window in front of the page, with the rest dimmed. It asks \"What are you building?\" and shows one sentence with three blanks: I'm building (what) in (town or county), on (how many) acres. Click a blank to fill it in. Under the sentence you can add up to three more things: city or county land, vacant land only, and household income nearby.",
+        "why": "Setting up a project used to be five steps. A developer already says this sentence out loud, and the three blanks are the three things they always know. Everything else stays out of the way until asked for."
+      },
+      {
+        "what": "\"Say it in your own words\" is still there, as a link under the sentence. Paydirt reads what you write and fills in the blanks. Anything it heard but cannot check yet, such as drive time or land that is listed for sale, is shown on a line that starts \"Not checked yet\".",
+        "why": "Reading a description takes about 30 seconds, so it should be a shortcut and not the only way in. Showing what was heard but not applied keeps you from assuming a wish is in the search when it is not."
+      },
+      {
+        "what": "The bottom of the window shows how many sites match and names the largest one, with its acres, zone and town. Both update as you change the sentence.",
+        "why": "A count on its own is hard to picture. One real address shows the search is finding actual land before you create anything."
+      },
+      {
+        "what": "A description now keeps the type of project it names. Before, a project made from a description was saved without its type unless it was a sports facility.",
+        "why": "The type picks the Developer Sentiment reading and the kinds of zone to rank. Losing it meant a described project got neither."
+      },
+      {
+        "what": "The Projects page has a new layout: your projects in a list beside the menu, tabs across the top, a bar on the right with the project's numbers, and a thin bar along the bottom with what is loaded and your credits. The five setup steps are gone. Ranking and the other deal-breakers are set on the map, as before.",
+        "why": "The sentence asks the same questions the first three steps did. The last two steps, deal-breakers and ranking, were the ones people skipped, and the map already has controls for both. Other pages keep the old layout until this one has been used."
+      },
+      {
+        "what": "The whole app has a quieter look: softer corners on buttons, boxes and windows; thin light lines where there were heavy dark ones; and labels in ordinary lettering where there were small capitals in a typewriter face. Colors, the dark menu and the layout of each page are the same.",
+        "why": "The old look drew a heavy line around everything and shouted every label, so a simple page read as a busy one. The people using Paydirt should see the land and the numbers first. Fewer, lighter marks leave those standing out."
+      }
+    ]
+  },
+  {
     "date": "2026-12-02",
     "title": "Scores stop looking like a verdict when zoning isn't read; rank by kind of zone",
     "status": "live",

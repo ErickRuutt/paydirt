@@ -2,7 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { one, run, totalSpend } from './db.js';
-import { REQUIREMENT_FIELDS, PREFERENCE_FIELDS, SIGNAL_LABELS, PENDING_KEYS, normalizeSpec } from './spec.js';
+import { REQUIREMENT_FIELDS, PREFERENCE_FIELDS, SIGNAL_LABELS, PENDING_KEYS, INCOME_LEVELS, normalizeSpec } from './spec.js';
+import { ZONE_KIND_KEYS } from './zoneKind.js';
 
 // Turns words (a markdown brief, or an interview) into a draft criteria spec for a person to approve.
 // Nothing here saves a project: the caller shows the draft and the person decides.
@@ -22,6 +23,13 @@ function claude() {
 
 // ---------- Output schema (structured outputs) ----------
 const SIGNAL_KEYS = Object.keys(SIGNAL_LABELS);
+// The project types the start form offers (public/start.js USES), by the key saved in spec.uses.
+export const USE_TYPES = {
+  multifamily: 'Multifamily housing', homes: 'Single-family homes or a subdivision', hotel: 'Hotel or lodging',
+  retail: 'Retail, a plaza or a shopping center', commercial: 'Office or commercial space', mixed: 'Mixed-use (housing over shops)',
+  industrial: 'Industrial or warehouse', storage: 'Self-storage', gas: 'Gas station or convenience store',
+  garage: 'Parking garage or lot', sports_facility: 'Sports facility', farm: 'Farm or agricultural use',
+};
 const SignalPoints = z.object(Object.fromEntries(SIGNAL_KEYS.map((k) => [k, z.number().nullable()])));
 const Requirement = z.object({
   field: z.enum(Object.keys(REQUIREMENT_FIELDS)),
@@ -37,11 +45,15 @@ const Preference = z.object({
   min: z.number().nullable().describe('acres preference only: target minimum acres.'),
   max: z.number().nullable().describe('acres preference only: target maximum acres.'),
   target: z.number().nullable().describe('hh200k_10mi: households for a full score; land_value_per_acre: $/acre for a full score.'),
+  income: z.number().nullable().describe(`hh200k_10mi only: the household income level to count, in thousands of dollars. One of ${INCOME_LEVELS.join(', ')}. Null for 200.`),
+  kinds: z.array(z.enum(ZONE_KIND_KEYS)).nullable().describe('zone_kind only: the kinds of zone that suit the project and should rank higher.'),
   signal_points: SignalPoints.nullable().describe('owner_signals only: points per signal (negative allowed); null to keep defaults.'),
   why: z.string(),
 });
 const Draft = z.object({
   name: z.string().describe('Short project name.'),
+  use: z.enum(Object.keys(USE_TYPES)).nullable().describe('The type of project, from the PROJECT TYPES list. Null when none of them fits.'),
+  use_text: z.string().nullable().describe('When use is null: what is being built, in a few of the person\'s words, e.g. "a car wash". Otherwise null.'),
   brief: z.string().describe('Two to four plain sentences: who it is for and what they need.'),
   requirements: z.array(Requirement),
   preferences: z.array(Preference),
@@ -64,7 +76,8 @@ function catalogText() {
   const req = Object.entries(REQUIREMENT_FIELDS).map(([k, d]) => `- ${k} (${d.type}${d.options ? `: ${d.options.join(', ')}` : ''}) — ${d.label}`).join('\n');
   const pref = Object.entries(PREFERENCE_FIELDS).map(([k, d]) => `- ${k} — ${d.label}; defaults ${JSON.stringify(d.params)}`).join('\n');
   const sig = Object.entries(SIGNAL_LABELS).map(([k, l]) => `- ${k}: ${l}`).join('\n');
-  return `REQUIREMENT FIELDS (hard filters; a parcel failing one is hidden):\n${req}\n\nPREFERENCE FIELDS (each scores 0–100; weighted average is the parcel score):\n${pref}\n\nOWNER SIGNALS:\n${sig}`;
+  const uses = Object.entries(USE_TYPES).map(([k, l]) => `- ${k}: ${l}`).join('\n');
+  return `PROJECT TYPES (pick one for "use", or null):\n${uses}\n\nREQUIREMENT FIELDS (hard filters; a parcel failing one is hidden):\n${req}\n\nPREFERENCE FIELDS (each scores 0–100; weighted average is the parcel score):\n${pref}\n\nOWNER SIGNALS:\n${sig}`;
 }
 
 const SYSTEM = `You help land buyers turn what they want into search criteria for Paydirt, a tool that ranks land parcels in the counties it has loaded (on or off market).
@@ -74,7 +87,9 @@ Paydirt can only use the fields in this catalog. Use field names and option valu
 ${catalogText()}
 
 Facts about the data that affect the criteria:
-- Zoning verdicts exist for one use only: a sports facility (indoor athletic space plus fields). For other uses, leave zoning out and list the use under "unsupported".
+- Zoning verdicts exist for one type only: sports_facility (indoor athletic space plus fields). For any other type, leave the zoning.sports_facility field out, add a pending item with key other_use_zoning and value "zoning that allows <the use>", and add a zone_kind preference with the kinds of zone that type usually goes in.
+- The kind of zone (zone_kind) is a rough stand-in, on record for county land in King and Pierce counties only. Use it as a preference, not a requirement, unless the person says a kind is a deal-breaker.
+- Household counts near a site exist at these income levels (thousands of dollars): ${INCOME_LEVELS.join(', ')}. Pick the level closest to what the person said.
 - "$200k+ households within 10 mi" is a straight-line count; a typical well-off suburb area has 40,000–90,000.
 - Assessed land value per acre ranges from under $20,000 (remote rural) to millions (urban).
 - Tax-exempt and public parcels are always hidden; don't add criteria for that.
@@ -145,17 +160,21 @@ function toSpec(draft) {
     const params = {};
     if (p.field === 'acres') { if (p.min != null) params.min = p.min; if (p.max != null) params.max = p.max; }
     if ((p.field === 'hh200k_10mi' || p.field === 'land_value_per_acre') && p.target != null) params.target = p.target;
+    if (p.field === 'hh200k_10mi' && INCOME_LEVELS.includes(p.income)) params.income = p.income;
+    if (p.field === 'zone_kind' && p.kinds?.length) params.points = Object.fromEntries([...ZONE_KIND_KEYS.map((k) => [k, p.kinds.includes(k) ? 100 : 0]), ['unknown', 50]]);
     if (p.field === 'owner_signals' && p.signal_points) params.points = Object.fromEntries(Object.entries(p.signal_points).filter(([, v]) => v != null));
     return { field: p.field, weight: p.weight, params, why: p.why };
   });
-  return normalizeSpec({ uses: [{ use: 'sports_facility', role: 'primary' }], areas: ['WA:King'], requirements, preferences, pending: draft.pending ?? [] });
+  // No type means no "uses": normalizeSpec fills in its default, as it does for a project made by hand.
+  const uses = draft.use ? { uses: [{ use: draft.use, role: 'primary' }] } : {};
+  return normalizeSpec({ ...uses, areas: ['WA:King'], requirements, preferences, pending: draft.pending ?? [] });
 }
 
 export const _forTests = { get Draft() { return Draft; }, get InterviewTurn() { return InterviewTurn; }, toSpec: (d) => toSpec(d) };
 
 const present = (draft) => {
   const { spec, errors } = toSpec(draft);
-  return { name: draft.name, brief: draft.brief, spec, summary: draft.summary, questions: draft.questions, unsupported: draft.unsupported, errors };
+  return { name: draft.name, brief: draft.brief, use: draft.use ?? null, useText: draft.use ? null : (draft.use_text ?? null), spec, summary: draft.summary, questions: draft.questions, unsupported: draft.unsupported, errors };
 };
 
 // Markdown/plain-text brief → draft. `current` (optional) is the project's existing spec to revise.
