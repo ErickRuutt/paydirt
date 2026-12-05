@@ -175,7 +175,7 @@ legend { padding: 0; }
 }
 .chip { margin: 0 var(--sp-1) var(--sp-1) 0; text-transform: none; }
 .pill.pass, .pill.permitted, .pill.shortlist, .tag.shortlist { background: var(--ok-bg); color: var(--ok-fg); }
-.pill.review, .pill.unknown, .pill.conditional, .pill.contacted, .tag.contacted { background: var(--warn-bg); color: var(--warn-fg); }
+.pill.review, .pill.unknown, .pill.conditional, .pill.contacted, .tag.contacted, .pill.talking, .tag.talking, .pill.offer, .tag.offer { background: var(--warn-bg); color: var(--warn-fg); }
 .pill.fail, .pill.prohibited, .pill.rejected, .tag.rejected { background: var(--bad-bg); color: var(--bad-fg); }
 .facts .pill, .tagRow .pill, .bizRow .pill { text-transform: none; }
 
@@ -929,3 +929,26 @@ dialog { border-radius: var(--r-lg); }
 .newDlg .startOne textarea { border: 1px solid var(--line); }
 .newFoot { border-top-color: var(--line); }
 .savedList, .empty, .wizBody { border-top-color: var(--line); }
+
+/* ============================== Outreach ==============================
+   Status, who you are dealing with, and the dated log. One block, used in the site window and the map panel. */
+.outreach { display: grid; gap: var(--sp-4); }
+.outreach p { margin: 0; }
+.outreach label { display: grid; gap: var(--sp-1); }
+.orForm { display: grid; gap: var(--sp-3); }
+.orPair { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--sp-3); }
+.orPair :is(input, select), .orForm textarea, .orForm input[type=text] { width: 100%; }
+.orRole { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin: 0; padding: 0; border: 0; }
+.orRole legend { padding: 0; margin-bottom: var(--sp-1); font-weight: 600; }
+.orRole label { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: 400; }
+.orActions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-4); }
+.orContact { display: grid; gap: var(--sp-1); justify-items: start; }
+form.orContact { justify-items: stretch; gap: var(--sp-3); }
+.orContact b { font: 700 var(--fs-lead)/var(--lh-ui) var(--font-text); letter-spacing: var(--track-snug); }
+.orLog { display: grid; gap: var(--sp-3); margin: 0; padding: var(--sp-3) 0 0; list-style: none; border-top: 1px solid var(--line); }
+.orLog li { display: grid; gap: var(--sp-half); }
+.orWhen { display: flex; align-items: baseline; gap: var(--sp-2); }
+.orWhen .linkBtn { margin-left: auto; color: var(--muted); }
+.orBody { white-space: pre-wrap; overflow-wrap: anywhere; }
+.outreach .msg:empty { display: none; }
+.lastOut { max-width: 320px; }

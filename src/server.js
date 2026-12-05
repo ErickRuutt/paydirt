@@ -22,6 +22,7 @@ import { nearRoad } from './addresses.js';
 import { researchParcel, latestResearch, RESEARCH_CREDITS } from './research.js';
 import { readZoning, readingStatus } from './zoningReader.js';
 import { draftAdvice } from './advice.js';
+import { getOutreach, setContact, logOutreach, removeOutreach } from './outreach.js';
 import { countyOf } from './counties.js';
 import { coverage, countyList, listRequests, requestArea, AREA_KINDS, AREA_STATUSES } from './areas.js';
 import { quote, unlockCounty, listUnlocks, creditBalance, resolvePlace, SIZES } from './unlock.js';
@@ -146,6 +147,12 @@ app.patch('/api/projects/:id/reviews/:pin', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Outreach on a site: who you are dealing with, and the dated log of calls, emails, letters, meetings and notes.
+app.get('/api/projects/:id/outreach/:pin', wrap(async (req, res) => res.json(await getOutreach(await projectOr404(req.params.id, req), req.params.pin))));
+app.put('/api/projects/:id/outreach/:pin/contact', wrap(async (req, res) => res.json({ contact: await setContact(await projectOr404(req.params.id, req), req.params.pin, req.body, req.user) })));
+app.post('/api/projects/:id/outreach/:pin', wrap(async (req, res) => res.json(await logOutreach(await projectOr404(req.params.id, req), req.params.pin, req.body, req.user))));
+app.delete('/api/projects/:id/outreach/:pin/:entry', wrap(async (req, res) => { await removeOutreach(await projectOr404(req.params.id, req), req.params.pin, req.params.entry); res.json({ ok: true }); }));
+
 // Save (bookmark) a parcel to a project. Body: { saved: true|false }.
 app.put('/api/projects/:id/saved/:pin', wrap(async (req, res) => {
   const p = await projectOr404(req.params.id, req);
@@ -156,8 +163,11 @@ app.put('/api/projects/:id/saved/:pin', wrap(async (req, res) => {
 // A project's saved properties, scored for that project, with status and notes.
 app.get('/api/projects/:id/saved', wrap(async (req, res) => {
   const p = await projectOr404(req.params.id, req);
-  const rows = await all(`SELECT pp.pp_uid, pp.property_uid, pp.status, pp.notes, pp.saved_at, pp.updated_at, c.pin
-    FROM project_properties pp JOIN candidates c ON c.property_uid = pp.property_uid WHERE pp.project_id = ? AND pp.saved ORDER BY pp.saved_at DESC`, [p.id]);
+  const rows = await all(`SELECT pp.pp_uid, pp.property_uid, pp.status, pp.saved_at, pp.updated_at, c.pin, pp.contact_role, pp.contact_name,
+      o.kind AS last_kind, to_char(o.happened_on, 'YYYY-MM-DD') AS last_on, o.body AS last_body
+    FROM project_properties pp JOIN candidates c ON c.property_uid = pp.property_uid
+    LEFT JOIN LATERAL (SELECT kind, happened_on, body FROM outreach WHERE pp_uid = pp.pp_uid ORDER BY happened_on DESC, created_at DESC LIMIT 1) o ON true
+    WHERE pp.project_id = ? AND pp.saved ORDER BY pp.saved_at DESC`, [p.id]);
   const scored = rows.length ? await projectCandidates(p, { pins: rows.map((r) => r.pin).join(','), limit: 1000 }) : { features: [] };
   const byPin = new Map(scored.features.map((f) => [f.properties.pin, f.properties]));
   res.json({ project: { id: p.id, project_uid: p.project_uid, name: p.name, brief: p.brief, spec_version: p.spec_version, spec: p.spec },

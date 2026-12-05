@@ -42,8 +42,7 @@
     'company-owned': 'Company-owned', 'closing-tenant': 'Closing tenant', 'possible-empty-building': 'Possible empty building', 'tax-bill-to-business': 'Tax bill paid by a business' };
   const TAG_TONE = { 'vacant-land': 'pass', 'operating-business': 'fail', 'anchor-tenant': 'fail', 'leased-to-business': 'fail', 'closing-tenant': 'review', 'possible-empty-building': 'review' };
   const OWNER_TEXT = { individual: 'Individual', trust: 'Family trust or estate', llc: 'LLC', company: 'Company', government: 'Government' };
-  // Stored status values stay as they are; 'rejected' reads as Passed.
-  const STATUS_TEXT = { new: 'Saved', shortlist: 'Shortlist', contacted: 'Contacted', rejected: 'Passed' };
+  const { STATUS_TEXT } = window.paydirtOutreach;
   const VERDICT_SHORT = { permitted: 'Permitted', conditional: 'Conditional', prohibited: 'Not allowed', unknown: 'Zoning unknown' };
   const titlePlace = (c) => (c.city ? titleCase(c.city) : c.countyName ?? 'The county');
   const where = (p) => p.city ? titleCase(p.city) : `Unincorporated${p.postal_city ? ' · ' + titleCase(p.postal_city) : ''}`;
@@ -436,10 +435,7 @@
         <p class="muted" style="font-size:12px;margin:0">Slope, wetlands, flood zone and zone code for this site. ${c.checkCredits ?? 1} credit; the result is kept.</p>
         <div id="cEnrichOut"></div>
         <button id="cEnrichBtn" type="button">${c.enrichment ? 'Check again' : 'Check slope, wetlands & flood'} · ${c.checkCredits ?? 1} credit</button><p id="cEnrichMsg" class="msg"></p></section>
-      <section><h2>Review</h2>
-        <select id="cRevStatus" aria-label="Status">${Object.entries(STATUS_TEXT).map(([s, t]) => `<option value="${s}" ${c.status === s ? 'selected' : ''}>${t}</option>`).join('')}</select>
-        <textarea id="cRevNotes" placeholder="Notes: site visit, owner contact, broker intel…">${esc(c.notes)}</textarea>
-        <button id="cRevSave" class="secondary" type="button">Save review</button><p id="cRevMsg" class="msg"></p></section>`;
+      <section><h2>Outreach</h2><div id="cOutreach"></div></section>`;
 
     window.paydirtTaper.apply($('detailBody'));
     $('detailBarTitle').textContent = `${siteTitle(c)} · ${c.score}`;
@@ -464,14 +460,11 @@
       } catch (e) { $('cEnrichMsg').className = 'msg err'; $('cEnrichMsg').textContent = e.message; }
       finally { $('cEnrichBtn').disabled = false; }
     };
-    $('cRevSave').onclick = async () => {
-      try {
-        await api(`/api/projects/${project.id}/reviews/${encodeURIComponent(c.pin)}`, { method: 'PATCH', body: { status: $('cRevStatus').value, notes: $('cRevNotes').value } });
-        $('cRevMsg').className = 'msg'; $('cRevMsg').textContent = 'Saved.';
-        const f = cand.features.find((x) => x.properties.pin === c.pin); if (f) f.properties.status = $('cRevStatus').value;
-        renderCandList();
-      } catch (e) { $('cRevMsg').className = 'msg err'; $('cRevMsg').textContent = e.message; }
-    };
+    // Status, contact and the log. A status change shows on the site's row in the list straight away.
+    paydirtOutreach.mount($('cOutreach'), { projectId: project.id, pin: c.pin, api, onChange: (o) => {
+      const f = cand.features.find((x) => x.properties.pin === c.pin);
+      if (f && f.properties.status !== o.status) { f.properties.status = o.status; renderCandList(); }
+    } });
   }
 
   function showKeyFields(fields, keys, when) {

@@ -113,12 +113,27 @@ Two buttons spend a credit each:
 
 The Saved page lists the sites you've saved to the project.
 
-- **Status** moves a site through Saved, Shortlist, Contacted and Passed. Passed sites drop out of
-  comparisons.
-- **Notes** is a free box for a site visit or an owner call.
+- **Status** moves a site through Saved, Shortlist, Contacted, In talks, Offer made and Passed. Passed
+  sites drop out of comparisons.
+- **Latest** shows who you are dealing with and the newest entry in the site's outreach log. "Open log"
+  opens the site with the full log.
 - **Fit** opens the site report. **Map** shows the site on the map. **Remove** takes it off the list; its
-  notes are kept if you save it again.
+  contact and log are kept if you save it again.
 - **Compare fit** puts every saved site side by side, finding by finding.
+
+### Outreach
+
+Every site has an Outreach section, in the site window and in the map's site panel.
+
+- **Who you're dealing with.** Record the owner or a listing agent, with a name, phone number and email.
+  Paydirt does not know whether a site is listed, so you choose which it is.
+- **The log.** Each time something happens, pick what it was (call, email, letter, meeting or note), the
+  date, and a line or two of detail, then press "Add to log". The newest entry is at the top. "Remove"
+  asks once more before it deletes an entry.
+- **Status follows the log.** Logging a call, email, letter or meeting on a site that is still Saved or
+  Shortlist moves it to Contacted. A note does not change the status.
+
+Notes written before December 2026 are in the log as each site's first entry.
 
 ## The site report
 

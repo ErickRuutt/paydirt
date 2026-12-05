@@ -131,10 +131,10 @@ export async function projectHistory(id) {
   return (await all('SELECT version, spec, change_note, source, changed_by, created_at FROM project_spec_history WHERE project_id = ? ORDER BY version DESC LIMIT 50', [Number(id)])).map(parse);
 }
 
-export const REVIEW_STATUSES = ['new', 'shortlist', 'contacted', 'rejected'];
+export const REVIEW_STATUSES = ['new', 'shortlist', 'contacted', 'talking', 'offer', 'rejected'];
 
 // The property inside this project (pp_…): created on first save or review, keyed by the permanent property_uid.
-async function projectProperty(project, pin, user) {
+export async function projectProperty(project, pin, user) {
   const c = await one('SELECT property_uid FROM candidates WHERE pin = ?', [pin]);
   if (!c?.property_uid) throw Object.assign(new Error('Parcel not found.'), { status: 404 });
   let pp = await one('SELECT * FROM project_properties WHERE project_id = ? AND property_uid = ?', [project.id, c.property_uid]);
@@ -157,8 +157,8 @@ export async function setSaved(project, pin, saved, user) {
 
 export async function reviewParcel(project, pin, { status, notes }, user) {
   const pp = await projectProperty(project, pin, user);
-  // Shortlisting or contacting a parcel implies you're keeping it: save it too.
-  const autoSave = status === 'shortlist' || status === 'contacted';
+  // Shortlisting or pursuing a parcel implies you're keeping it: save it too.
+  const autoSave = ['shortlist', 'contacted', 'talking', 'offer'].includes(status);
   await run(`UPDATE project_properties SET status = COALESCE(?, status), notes = COALESCE(?, notes),
     saved = saved OR ?, saved_at = CASE WHEN ? AND NOT saved THEN now() ELSE saved_at END, updated_by = ?, updated_at = now() WHERE pp_uid = ?`,
     [status ?? null, notes ?? null, autoSave, autoSave, user?.uid ?? null, pp.pp_uid]);

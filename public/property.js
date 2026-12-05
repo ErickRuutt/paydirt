@@ -1,7 +1,7 @@
 /* Property modal: a parcel's map and details, opened from any list outside the map page.
-   paydirtProperty.open(projectId, pin). Fires `paydirt:changed` on document when saved/status/notes change. */
+   paydirtProperty.open(projectId, pin). Fires `paydirt:changed` on document when saved, status, contact or the outreach log change. */
 window.paydirtProperty = (() => {
-  const { esc, api, where, siteTitle, ac, STATUSES, STATUS_TEXT } = pd;
+  const { esc, api, where, siteTitle, ac } = pd;
   const usd = (x) => (x == null ? '—' : `$${Math.round(x).toLocaleString()}`);
   const TAG_TEXT = { 'vacant-land': 'Vacant land', 'operating-business': 'Business operating', 'anchor-tenant': 'Major anchor tenant', 'leased-to-business': 'Leased to a business',
     'company-owned': 'Company-owned', 'closing-tenant': 'Closing tenant', 'possible-empty-building': 'Possible empty building', 'tax-bill-to-business': 'Tax bill paid by a business' };
@@ -97,11 +97,7 @@ window.paydirtProperty = (() => {
     const landPerAc = c.land_value && c.acres ? c.land_value / c.acres : null;
     const el = dlg.querySelector('#pmDetail');
     el.innerHTML = `
-      <section class="pmReview">
-        <label>Status <select id="pmStatus">${STATUSES.map((s) => `<option value="${s}" ${c.status === s ? 'selected' : ''}>${STATUS_TEXT[s]}</option>`).join('')}</select></label>
-        <label>Notes <textarea id="pmNotes" rows="3" placeholder="Site visit, owner contact, broker intel…">${esc(c.notes ?? '')}</textarea></label>
-        <p id="pmMsg" class="msg"></p>
-      </section>
+      <section class="pmReview"><h2>Outreach</h2><div id="pmOutreach"></div><p id="pmMsg" class="msg"></p></section>
       ${c.hiddenBecause?.length ? `<p class="warn">No longer fits this project: ${c.hiddenBecause.map(esc).join('; ')}. It stays saved until you remove it.</p>` : ''}
       <section><h2>Why it scores ${c.score}${paydirtScore.unread(project?.spec) ? '*' : ''}</h2>${paydirtScore.unread(project?.spec) ? `<p class="muted small">* ${esc(paydirtScore.UNREAD_NOTE)}</p>` : ''}${paydirtCriteria.checklistHtml(project, c, catalog)}</section>
       <section><h2>On this site</h2>
@@ -122,14 +118,7 @@ window.paydirtProperty = (() => {
         <dt>Building value</dt><dd>${usd(c.impr_value)}</dd></dl>
         <p class="muted small">County assessed values, not market prices.</p></section>`;
     window.paydirtTaper?.apply(el);
-    const say = (t, err) => { const m = el.querySelector('#pmMsg'); m.className = err ? 'msg err' : 'msg'; m.textContent = t; };
-    const patch = async (body, ok) => {
-      try { await api(`/api/projects/${current.projectId}/reviews/${encodeURIComponent(current.pin)}`, { method: 'PATCH', body }); say(ok); changed(); }
-      catch (e) { say(e.message, true); }
-    };
-    el.querySelector('#pmStatus').onchange = (e) => patch({ status: e.target.value }, 'Status saved.');
-    const notes = el.querySelector('#pmNotes');
-    notes.onblur = () => { if (notes.value !== notes.defaultValue) { notes.defaultValue = notes.value; patch({ notes: notes.value }, 'Notes saved.'); } };
+    paydirtOutreach.mount(el.querySelector('#pmOutreach'), { projectId: current.projectId, pin: current.pin, api, onChange: changed });
   }
 
   function renderOwnership(o) {

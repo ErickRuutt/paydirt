@@ -563,3 +563,29 @@ CREATE TABLE IF NOT EXISTS ds_assessments (
 -- The general kind of the zone (residential, commercial, mixed, industrial, rural, resource), only where the
 -- zone's meaning is on record (src/zoneKind.js). NULL = not on record.
 ALTER TABLE candidates ADD COLUMN IF NOT EXISTS zone_kind TEXT;
+
+-- Added Dec 4, 2026: outreach on a site inside a project. Who you are dealing with is kept on the
+-- project's copy of the property; each call, email, letter, meeting or note is one dated row.
+ALTER TABLE project_properties ADD COLUMN IF NOT EXISTS contact_role TEXT;   -- owner / agent
+ALTER TABLE project_properties ADD COLUMN IF NOT EXISTS contact_name TEXT;
+ALTER TABLE project_properties ADD COLUMN IF NOT EXISTS contact_phone TEXT;
+ALTER TABLE project_properties ADD COLUMN IF NOT EXISTS contact_email TEXT;
+-- project_properties.status is now: new / shortlist / contacted / talking / offer / rejected
+CREATE TABLE IF NOT EXISTS outreach (
+  outreach_uid TEXT PRIMARY KEY,            -- out_…
+  pp_uid TEXT NOT NULL REFERENCES project_properties(pp_uid) ON DELETE CASCADE,
+  org_uid TEXT REFERENCES orgs(org_uid),
+  kind TEXT NOT NULL,                       -- call / email / letter / meeting / note
+  happened_on DATE NOT NULL DEFAULT CURRENT_DATE,
+  body TEXT NOT NULL DEFAULT '',
+  created_by TEXT REFERENCES users(user_uid),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS outreach_pp ON outreach (pp_uid, happened_on DESC, created_at DESC);
+-- The old notes box becomes the first log entry. Runs once per note: the note is cleared as it is copied.
+WITH moved AS (
+  INSERT INTO outreach (outreach_uid, pp_uid, org_uid, kind, happened_on, body, created_by, created_at)
+  SELECT 'out_' || substr(md5(pp.pp_uid || pp.notes), 1, 20), pp.pp_uid, pp.org_uid, 'note', pp.updated_at::date, pp.notes, pp.updated_by, pp.updated_at
+  FROM project_properties pp WHERE COALESCE(pp.notes, '') <> ''
+  ON CONFLICT (outreach_uid) DO NOTHING RETURNING pp_uid)
+UPDATE project_properties SET notes = '' WHERE pp_uid IN (SELECT pp_uid FROM moved);

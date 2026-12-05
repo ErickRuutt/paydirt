@@ -33,7 +33,6 @@ window.pd = (() => {
     if (site) out.push(`<span class="pill ${site[1]}">${site[2]}</span>`);
     return out.join('');
   }
-  const STATUSES = ['new', 'shortlist', 'contacted', 'rejected'];
-  const STATUS_TEXT = { new: 'Saved', shortlist: 'Shortlist', contacted: 'Contacted', rejected: 'Passed' }; // stored as 'rejected'
+  const { STATUSES, STATUS_TEXT } = window.paydirtOutreach; // one list, shared with the map
   return { $, esc, api, where, siteTitle, webSearchUrl, ac, date, labels, STATUSES, STATUS_TEXT };
 })();

@@ -1,6 +1,29 @@
 [
   {
     "date": "2026-12-04",
+    "title": "Track outreach on each saved site",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Every site in a project now has an outreach log. Add a dated entry each time something happens: a call, an email, a letter, a meeting or a note. The newest entry is at the top. The Saved page shows the latest entry for each site.",
+        "why": "A site used to have one notes box. It could not show who was contacted, when, or what they said, and each edit wrote over the last. A log keeps the history of a deal in order."
+      },
+      {
+        "what": "You can record who you are dealing with on a site: the owner or a listing agent, with a name, phone number and email.",
+        "why": "Once a site is worth pursuing, the next step is to reach a person. Paydirt had nowhere to keep that person's details next to the site."
+      },
+      {
+        "what": "Two new statuses, \"In talks\" and \"Offer made\", sit between \"Contacted\" and \"Passed\". Logging a call, email, letter or meeting on a site that is still \"Saved\" or \"Shortlist\" moves it to \"Contacted\".",
+        "why": "\"Contacted\" covered everything from one voicemail to a signed offer. The extra steps show how far along each site is, and the automatic move saves a step you would otherwise forget."
+      },
+      {
+        "what": "Existing notes were moved into the log as the first entry on each site, dated when the note was last changed. The notes box is gone.",
+        "why": "Keeping both would leave two places to look. Nothing was removed; each note is now a log entry."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-04",
     "title": "Start a project with one sentence; a new layout for the Projects page",
     "status": "live",
     "changes": [
