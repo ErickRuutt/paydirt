@@ -274,9 +274,8 @@ function renderProfile({ ownership: o, reach, drive, isochrones, driveError }, f
   else {
     const lm = o.lastMarketSale;
     $('ownOut').className = '';
-    $('ownOut').innerHTML = `<dl>
+    $('ownOut').innerHTML = `${window.paydirtOutreach?.ownerHtml(o.owner) ?? ''}<dl>
         <dt>Last transfer</dt><dd>${esc(o.lastTransfer.date)} · ${esc(o.lastTransfer.kind)} (${o.yearsSinceTransfer} yrs ago)</dd>
-        <dt>To</dt><dd>${esc(o.lastTransfer.buyer || '—')}</dd>
         <dt>Last market sale</dt><dd>${lm ? `${esc(lm.date)} · ${fmt.usd(lm.price)} (${o.yearsSinceMarketSale} yrs ago)` : 'None on record'}</dd></dl>
       <div>${o.signals.map((s) => `<span class="chip">${esc(s)}</span>`).join('')}</div>
       <details><summary class="muted" style="font-size:12px;cursor:pointer">All ${o.records} recorded transfers</summary>

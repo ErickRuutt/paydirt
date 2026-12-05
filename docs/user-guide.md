@@ -109,6 +109,20 @@ Two buttons spend a credit each:
   a link to every source. Results are marked unverified.
 - **Check slope, wetlands & flood** runs a buildable check. The result is kept.
 
+### Who owns it
+
+The Owner section names the owner on record. In King County this comes from the last recorded transfer;
+other counties show the owner type only.
+
+When the owner is an LLC or a company, a "Who is behind it?" box appears. Press "Copy name", then open
+one of the two state lookups and search for it:
+
+- **Secretary of State business search** lists the company's governors and its registered agent.
+- **Department of Revenue business lookup** lists its governing persons and business licenses.
+
+Paydirt does not fetch the filing for you, because the state's search is closed to automated lookups.
+Record who you find as the site's contact in the Outreach section.
+
 ## Save and track sites
 
 The Saved page lists the sites you've saved to the project.

@@ -126,8 +126,7 @@ window.paydirtProperty = (() => {
     if (!o?.available || !o.records) { el.textContent = 'No recorded sales for this parcel.'; return; }
     const lm = o.lastMarketSale;
     el.className = '';
-    el.innerHTML = `<dl><dt>Last transfer</dt><dd>${esc(o.lastTransfer.date)} · ${esc(o.lastTransfer.kind)} (${o.yearsSinceTransfer} yrs ago)</dd>
-      <dt>To</dt><dd>${esc(o.lastTransfer.buyer || '—')}</dd>
+    el.innerHTML = `${paydirtOutreach.ownerHtml(o.owner)}<dl><dt>Last transfer</dt><dd>${esc(o.lastTransfer.date)} · ${esc(o.lastTransfer.kind)} (${o.yearsSinceTransfer} yrs ago)</dd>
       <dt>Last market sale</dt><dd>${lm ? `${esc(lm.date)} · ${usd(lm.price)}` : 'None on record'}</dd></dl>`;
   }
 

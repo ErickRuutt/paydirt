@@ -952,3 +952,6 @@ form.orContact { justify-items: stretch; gap: var(--sp-3); }
 .orBody { white-space: pre-wrap; overflow-wrap: anywhere; }
 .outreach .msg:empty { display: none; }
 .lastOut { max-width: 320px; }
+.whoBehind { display: grid; gap: var(--sp-3); padding: var(--sp-4); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font-size: var(--fs-body); color: var(--fg); }
+.whoBehind p { margin: 0; }
+.whoActs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }

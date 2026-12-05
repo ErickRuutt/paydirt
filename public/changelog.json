@@ -1,6 +1,25 @@
 [
   {
     "date": "2026-12-04",
+    "title": "See who owns a site, and look up the people behind a company",
+    "status": "live",
+    "changes": [
+      {
+        "what": "The Owner section of a site now names the owner on record, taken from the last recorded transfer. When the owner is an LLC or a company, a \"Who is behind it?\" box gives a button to copy the name and links to the two state lookups: the Secretary of State's business search and the Department of Revenue's business lookup.",
+        "why": "A holding company's name tells you nothing about who to call. The state's filings list its governors and registered agent, and those are the people to reach."
+      },
+      {
+        "what": "Paydirt does not fetch the filing for you. You copy the name, search on the state's site, and record who you find as the site's contact.",
+        "why": "The state stopped offering its company records as a download, and its search is closed to automated lookups. Sending you there with the name ready is the reliable way to get the current filing."
+      },
+      {
+        "what": "This works in King County, where Paydirt holds recorded transfers. Other counties show the owner type only.",
+        "why": "The owner's name comes from the county's sales records, and King County is the only one loaded with them so far."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-04",
     "title": "Track outreach on each saved site",
     "status": "live",
     "changes": [

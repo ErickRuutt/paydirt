@@ -1,4 +1,5 @@
 import { all } from './db.js';
+import { ownerType } from './tenants.js';
 
 // King County Assessor lookup codes (EXTR_LookUp.csv): LUType 6 = SaleInstrument, LUType 5 = SaleReason.
 const INSTRUMENT = { 2: 'Warranty Deed', 3: 'Statutory Warranty Deed', 4: 'Special Warranty Deed', 5: 'Corporate Warranty Deed', 7: 'Grant Deed', 10: 'Real Estate Contract', 15: 'Quit Claim Deed', 18: "Trustees' Deed", 19: "Executor's Deed", 20: 'Fiduciary Deed', 21: "Sheriff's Deed", 22: 'Bargain and Sale Deed', 24: 'Deed of Personal Rep', 26: 'Other', 27: 'Deed' };
@@ -64,6 +65,8 @@ function summarize(pin, sales) {
     available: true,
     records: rows.length,
     lastTransfer: { ...last, years: round1(yTransfer) },
+    // The owner on record is whoever the last recorded transfer went to.
+    owner: last.buyer ? { name: last.buyer, type: ownerType(last.buyer), since: last.date } : null,
     lastMarketSale: lastMarket ? { ...lastMarket, years: round1(yMarket) } : null,
     yearsSinceTransfer: round1(yTransfer),
     yearsSinceMarketSale: round1(yMarket),
