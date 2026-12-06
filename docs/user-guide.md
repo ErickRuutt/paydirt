@@ -197,6 +197,21 @@ changes a site's score, rank or verdict.
 - **Median permit** is the time from a complete application to a decision, from the town's yearly report
   to the state.
 
+**Who stood where**
+
+A town's page has a table with one row per past project. It shows where city staff, the council and
+neighbors each stood, and how the project ended.
+
+- **Supported, Opposed, Raised concerns, Split, Neutral** come from the public record. "Split" means the
+  group said things on both sides.
+- **"by vote"** beside the council's position means it comes from a recorded vote on the project. A vote
+  outranks what members said.
+- **"No record"** means Paydirt found nothing from that group. It does not mean they agreed.
+- **The line above the table** counts how often the council went with staff where both took a clear
+  position, and how many projects went ahead after neighbors objected. These are plain counts. With only
+  a few projects, read the rows before the counts.
+- Click a project's name to open what was said about it.
+
 ## What Paydirt doesn't know yet
 
 - **Whether your use is allowed**, for any type other than a sports facility.

@@ -2,7 +2,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { pool } from '../src/db.js';
-import { headlineYear, getTown, projectUse, appetiteFinding, sentimentFindings } from '../src/sentiment.js';
+import { headlineYear, getTown, projectUse, appetiteFinding, sentimentFindings, standOf, caseStands, standsSummary } from '../src/sentiment.js';
 
 after(() => pool.end());
 
@@ -49,4 +49,26 @@ test('a site in a town Paydirt has not read gets two unknown findings, not a gue
   const f = await sentimentFindings({ spec: { uses: [{ use: 'multifamily' }], pending: [] } }, { county_fips: '00000', city: 'NOWHERE', address: '1 MAIN ST' });
   assert.deepEqual(f.map((x) => [x.key, x.verdict, x.basis]), [['government', 'unknown', 'unknown'], ['community', 'unknown', 'unknown']]);
   assert.match(f[0].finding, /has not read Nowhere/);
+});
+
+test('a party\'s position comes from what it said, and silence is no record', () => {
+  assert.equal(standOf([]), null);
+  assert.equal(standOf(['neutral']), 'neutral');
+  assert.equal(standOf(['support', 'neutral']), 'support');
+  assert.equal(standOf(['concern']), 'concern');
+  assert.equal(standOf(['concern', 'oppose']), 'oppose');
+  assert.equal(standOf(['support', 'concern']), 'split');
+});
+
+test('the council\'s vote outranks what members said, and the counts skip parties with no clear position', () => {
+  const cases = [{ id: 1, name: 'A', outcome: 'denied' }, { id: 2, name: 'B', outcome: 'built' }, { id: 3, name: 'C', outcome: 'proposed' }];
+  const ev = (case_id, voice, stance) => ({ case_id, voice, stance });
+  const evidence = [ev(1, 'staff', 'support'), ev(1, 'council', 'support'), ev(1, 'neighbor', 'oppose'),
+    ev(2, 'staff', 'support'), ev(2, 'council', 'support'), ev(2, 'neighbor', 'concern'), ev(3, 'staff', 'support')];
+  // Case 1: a motion to deny (a Yes hurts the project) passed, so the council opposed it whatever was said.
+  const votes = [{ case_id: 1, favors_case: false, passed: true }, { case_id: 1, favors_case: null, passed: true }];
+  const rows = caseStands(cases, evidence, votes);
+  assert.deepEqual(rows.map((r) => [r.staff, r.council, r.councilFrom, r.neighbors, r.ended]),
+    [['support', 'oppose', 'vote', 'oppose', 'stopped'], ['support', 'support', 'said', 'concern', 'ahead'], ['support', null, null, null, null]]);
+  assert.deepEqual(standsSummary(rows), { withStaff: { cases: 2, agreed: 1 }, neighborsObjected: { cases: 2, wentAhead: 1 } });
 });

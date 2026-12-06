@@ -59,9 +59,49 @@ export async function getTown(id) {
     all('SELECT id, kind, name, url, access, note FROM ds_sources WHERE jurisdiction_id = ? ORDER BY id', [id]),
     all('SELECT source_id, title, doc_date::text AS doc_date, url, read_level FROM ds_documents WHERE jurisdiction_id = ? ORDER BY doc_date DESC NULLS LAST, id', [id]),
   ]);
-  return { town, readings, evidence, officials, votes, casts, sources, documents,
+  const stands = caseStands(cases, evidence, votes);
+  return { town, readings, evidence, officials, votes, casts, sources, documents, stands, standsSummary: standsSummary(stands),
     cases: cases.map((c) => ({ ...c, events: events.filter((e) => e.case_id === c.id) })),
     permits: { years, headline: headlineYear(years) } };
+}
+
+// ---------- Who stood where ----------
+// For each past project: where city staff, the council and neighbors stood, and how it ended. Read from the
+// evidence and votes already collected; nothing is inferred for a party with no record.
+
+// One party's position from what it said: support / oppose / concern / split / neutral, or null for no record.
+export function standOf(stances) {
+  const has = (s) => stances.includes(s);
+  if (!stances.length) return null;
+  const against = has('oppose') || has('concern');
+  if (has('support') && against) return 'split';
+  if (has('support')) return 'support';
+  if (has('oppose')) return 'oppose';
+  if (has('concern')) return 'concern';
+  return 'neutral';
+}
+
+// A project went ahead, was stopped, or is not settled yet.
+const ENDED = { approved: 'ahead', built: 'ahead', denied: 'stopped', withdrawn: 'stopped' };
+
+export function caseStands(cases, evidence, votes) {
+  return cases.map((c) => {
+    const said = (voice) => evidence.filter((e) => e.case_id === c.id && e.voice === voice).map((e) => e.stance);
+    // The council's last vote that helped or hurt the project outranks what members said.
+    const vote = votes.filter((v) => v.case_id === c.id && v.favors_case != null).at(-1);
+    const council = vote ? (vote.passed === vote.favors_case ? 'support' : 'oppose') : standOf(said('council'));
+    return { case_id: c.id, name: c.name, outcome: c.outcome, ended: ENDED[c.outcome] ?? null,
+      staff: standOf(said('staff')), council, councilFrom: vote ? 'vote' : council ? 'said' : null, neighbors: standOf(said('neighbor')) };
+  });
+}
+
+// Plain counts across a town's cases. A party counts only where it clearly supported or opposed.
+export function standsSummary(stands) {
+  const clear = (s) => s === 'support' || s === 'oppose';
+  const both = stands.filter((r) => clear(r.staff) && clear(r.council));
+  const objected = stands.filter((r) => ['oppose', 'concern'].includes(r.neighbors) && r.ended); // split neighbors are not counted as objecting
+  return { withStaff: { cases: both.length, agreed: both.filter((r) => r.staff === r.council).length },
+    neighborsObjected: { cases: objected.length, wentAhead: objected.filter((r) => r.ended === 'ahead').length } };
 }
 
 // ---------- Inside a project and a site report ----------

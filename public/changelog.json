@@ -1,5 +1,24 @@
 [
   {
+    "date": "2026-12-06",
+    "title": "See who stood where on a town's past projects",
+    "status": "live",
+    "changes": [
+      {
+        "what": "A town's Developer Sentiment page has a new table, \"who stood where\". Each past project is one row showing where city staff, the council and neighbors stood, and how it ended. A line above the table counts how often the council went with staff, and how often a project went ahead after neighbors objected.",
+        "why": "A project needs more than one group on its side. The page already recorded what each group said, but case by case and several clicks deep. Side by side, you can see who the council tends to follow in that town before you commit to a site there."
+      },
+      {
+        "what": "The council's position comes from its recorded vote on the project when there is one, and from what members said when there is not. Staff and neighbors are judged from what they said on the record. A cell reads \"No record\" when Paydirt found nothing.",
+        "why": "A vote is what counts, so it outranks a remark. Saying \"No record\" keeps an empty cell from reading as agreement."
+      },
+      {
+        "what": "The counts are plain numbers, such as \"2 of 3 cases\", and never percentages.",
+        "why": "A town may have only a handful of cases. A percentage would make a few cases look like a pattern."
+      }
+    ]
+  },
+  {
     "date": "2026-12-04",
     "title": "See who owns a site, and look up the people behind a company",
     "status": "live",

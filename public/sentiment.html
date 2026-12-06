@@ -115,7 +115,24 @@
       <p class="muted small">Green means the vote helped the project and red means it went against it. Votes on motions that neither helped nor hurt a project are left plain. A dash means the member was not seated or cast no vote.</p>`
       : '<div class="empty"><b>No votes recorded</b></div>';
 
-    const cases = d.cases.map((c) => `<details class="dsCase"><summary><b>${esc(c.name)}</b> <span class="pill ${OUTCOME[c.outcome] ?? 'review'}">${esc(cap(c.outcome))}</span>
+    // Who stood where: one row per past project. An empty cell says so; it is not read as agreement.
+    const STAND = { support: ['pass', 'Supported'], oppose: ['fail', 'Opposed'], concern: ['review', 'Raised concerns'], split: ['review', 'Split'], neutral: ['', 'Neutral'] };
+    const stand = (s, note) => (STAND[s] ? `<span class="pill ${STAND[s][0]}">${STAND[s][1]}</span>${note ? ` <span class="muted small">${note}</span>` : ''}` : '<span class="muted">No record</span>');
+    const sum = d.standsSummary, n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+    const standLines = [
+      sum.withStaff.cases ? `The council went with staff on ${sum.withStaff.agreed} of ${n(sum.withStaff.cases, 'project', 'projects')} where both took a clear position.` : '',
+      sum.neighborsObjected.cases ? `Neighbors objected to ${n(sum.neighborsObjected.cases, 'project', 'projects')} that ${sum.neighborsObjected.cases === 1 ? 'has' : 'have'} ended; ${sum.neighborsObjected.wentAhead} went ahead.` : '',
+    ].filter(Boolean);
+    const stands = d.stands.length ? `<p class="dsStandSum">${standLines.length ? standLines.map(esc).join(' ') : 'Too few projects have more than one group on record to count.'}</p>
+      <div class="table-wrap"><table class="grid">
+        <thead><tr><th>Project</th><th>City staff</th><th>Council</th><th>Neighbors</th><th>How it ended</th></tr></thead>
+        <tbody>${d.stands.map((r) => `<tr><td><a class="titleBtn" href="#case-${r.case_id}" data-case="${r.case_id}">${esc(r.name)}</a></td>
+          <td>${stand(r.staff)}</td><td>${stand(r.council, r.councilFrom === 'vote' ? 'by vote' : '')}</td><td>${stand(r.neighbors)}</td>
+          <td><span class="pill ${OUTCOME[r.outcome] ?? 'review'}">${esc(cap(words(r.outcome)))}</span></td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">Each position is taken from the public record: what staff and neighbors said, and the council's vote where there was one. With this few projects, read the rows before the counts. Click a project to see what was said.</p>`
+      : '<div class="empty"><b>No cases found</b></div>';
+
+    const cases = d.cases.map((c) => `<details class="dsCase" id="case-${c.id}"><summary><b>${esc(c.name)}</b> <span class="pill ${OUTCOME[c.outcome] ?? 'review'}">${esc(cap(c.outcome))}</span>
         <span class="muted small">${esc(typeName(c.use, c.subtype))}${c.size_note ? ` · ${esc(c.size_note)}` : ''}</span></summary>
         <p>${esc(c.summary ?? '')}</p>
         <p class="muted small">${[c.address, c.file_number && `File ${c.file_number}`, c.delay_cause && `Held up by: ${words(c.delay_cause)}`].filter(Boolean).map(esc).join(' · ')}</p>
@@ -146,10 +163,13 @@
       <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>by development type</h2><span class="lblish">${d.readings.length} readings</span></div>
         <div class="dsReadings">${readings || '<div class="empty"><b>No readings yet</b></div>'}</div>
         ${general.length ? `<details><summary>About development in general (${general.length})</summary>${evidenceList(general)}</details>` : ''}</section>
+      <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>who stood where</h2><span class="lblish">${d.stands.length} projects</span></div>${stands}</section>
       <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>how the council voted</h2><span class="lblish">${d.votes.length} votes</span></div>${votes}</section>
       <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>past projects</h2><span class="lblish">${d.cases.length} cases</span></div>${cases || '<div class="empty"><b>No cases found</b></div>'}</section>
       <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>permit times</h2></div>${permits}</section>
       <section class="block"><div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>sources</h2><span class="lblish">${d.documents.length} documents</span></div>${sources}</section>`;
+    // A project's name in the table opens its entry under "past projects".
+    main.addEventListener('click', (e) => { const a = e.target.closest('[data-case]'); const el = a && document.getElementById(`case-${a.dataset.case}`); if (el) el.open = true; });
   }
 })();
 </script>
