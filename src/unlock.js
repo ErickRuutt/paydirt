@@ -27,19 +27,42 @@ export const SIZES = [1, 5, 10, 20, 40];
 
 const UA = 'Paydirt/1.0 (land research tool)';
 
-// Place text → county, via OpenStreetMap (place) and the FCC Census area API (county FIPS).
+// Fetch JSON from an outside service. A service that is down or blocks us often answers with an HTML error
+// page; turn that into a plain message instead of a JSON parse error.
+async function getJson(url, service, headers = {}) {
+  let res;
+  try { res = await fetch(url, { headers: { 'user-agent': UA, ...headers }, signal: AbortSignal.timeout(15_000) }); }
+  catch { throw httpError(502, `${service} didn't answer. Try again in a minute.`); }
+  const body = await res.text();
+  try { if (res.ok) return JSON.parse(body); } catch { /* not JSON: fall through */ }
+  throw httpError(502, `${service} is having trouble right now. Try again in a minute.`);
+}
+
+// Point → county. Census TIGERweb first (the same service the town boundaries use), FCC area API as a backup.
+async function countyAt(lat, lon) {
+  try {
+    const url = `https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query?${new URLSearchParams({
+      geometry: `${lon},${lat}`, geometryType: 'esriGeometryPoint', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+      outFields: 'GEOID,NAME', returnGeometry: 'false', f: 'json' })}`;
+    const a = (await getJson(url, 'The Census map service')).features?.[0]?.attributes;
+    if (a?.GEOID) return { fips: a.GEOID, county: a.NAME };
+  } catch { /* try the FCC */ }
+  const r = (await getJson(`https://geo.fcc.gov/api/census/area?lat=${lat}&lon=${lon}&format=json`, 'The county lookup service')).results?.[0];
+  return r ? { fips: r.county_fips, county: r.county_name, state: r.state_code } : null;
+}
+
+// Place text → county, via OpenStreetMap (place) and the Census (county FIPS).
 export async function resolvePlace(text) {
   const q = String(text ?? '').trim();
   if (!q) throw httpError(400, 'Name a town, city or county.');
   if (q.length > 120) throw httpError(400, 'Keep the place name under 120 characters.');
   const url = `https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, countrycodes: 'us', format: 'jsonv2', addressdetails: '1', limit: '1' })}`;
-  const hit = (await (await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(15_000) })).json())[0];
+  const hit = (await getJson(url, 'The place search (OpenStreetMap)'))[0];
   if (!hit) throw httpError(404, `Couldn't find "${q}" in the US. Try adding the state, e.g. "${q}, WA".`);
-  const area = await (await fetch(`https://geo.fcc.gov/api/census/area?lat=${hit.lat}&lon=${hit.lon}&format=json`, { signal: AbortSignal.timeout(15_000) })).json();
-  const r = area.results?.[0];
-  if (!r) throw httpError(404, `Couldn't tell which county "${q}" is in.`);
-  const name = hit.name || q;
-  return { place: name, label: hit.display_name, fips: r.county_fips, county: r.county_name, state: r.state_code };
+  const c = await countyAt(hit.lat, hit.lon);
+  if (!c) throw httpError(404, `Couldn't tell which county "${q}" is in.`);
+  const state = c.state ?? hit.address?.['ISO3166-2-lvl4']?.replace(/^US-/, '') ?? null;
+  return { place: hit.name || q, label: hit.display_name, fips: c.fips, county: c.county, state };
 }
 
 export async function creditBalance(orgUid) {

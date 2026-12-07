@@ -1,5 +1,20 @@
 [
   {
+    "date": "2026-12-07",
+    "title": "Adding a town to a project works again",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Typing a town such as Poulsbo when starting a project now finds its county. The county comes from the Census map service, with the FCC's lookup as a backup.",
+        "why": "The FCC's lookup sometimes answered our server with an error page instead of data, and the town showed as not found with a garbled error. The Census service is the one Paydirt already uses for town boundaries."
+      },
+      {
+        "what": "When an outside lookup service is down, you now see a plain message to try again in a minute, instead of a code error.",
+        "why": "The old message said nothing you could act on."
+      }
+    ]
+  },
+  {
     "date": "2026-12-06",
     "title": "See who stood where on a town's past projects",
     "status": "live",
