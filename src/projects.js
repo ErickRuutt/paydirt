@@ -3,7 +3,13 @@ import { normalizeSpec, compileSpec, failedChecks } from './spec.js';
 import { newId } from './ids.js';
 import { logEvent } from './identity.js';
 import { areasOf, areasOfMany, areaFilter, inAreas, areaLabel, placeAreas } from './projectAreas.js';
-import { resolvePlace } from './unlock.js';
+import { resolvePlace, loadedFrom, sizeFor } from './unlock.js';
+
+// The smallest parcel the project asks for: its size requirement, else its size preference. null = no size set.
+function wantedMinAcres(spec) {
+  const v = spec.requirements.find((r) => r.field === 'acres')?.value?.[0] ?? spec.preferences.find((x) => x.field === 'acres')?.params?.min;
+  return v == null || v === '' || !(Number(v) > 0) ? null : Number(v);
+}
 
 // Projects: one buyer's search, owned by an organization. Members of the org see its projects;
 // project_members records who created/joined, ready for per-project access later.
@@ -220,15 +226,26 @@ export async function projectCandidates(project, filters = {}) {
   const total = (await one(`SELECT count(*)::int AS n FROM (${sql}) t WHERE score >= ${minScore}`, allParams)).n;
   // Areas of the project that Paydirt holds no parcels for (e.g. a town in a county that isn't loaded): the map
   // says so and offers to unlock or request them, instead of showing an unexplained empty list.
+  // Also an area loaded only for bigger parcels than the project wants (5+ acres loaded, project wants 2 to 5):
+  // its list would be empty or missing the small sites, so it gets the same notice, naming the size.
   const uncovered = [];
+  const want = wantedMinAcres(project.spec);
+  const fromBy = new Map();
   for (const a of searching || everywhere ? [] : project.areas ?? []) {
     const f = areaFilter([a]);
-    if (f && !(await one(`SELECT 1 FROM candidates c WHERE ${f.sql} LIMIT 1`, f.params))) uncovered.push(areaLabel(a));
+    const label = areaLabel(a);
+    if (f && !(await one(`SELECT 1 FROM candidates c WHERE ${f.sql} LIMIT 1`, f.params))) { uncovered.push({ label, note: `${label} isn’t loaded yet.` }); continue; }
+    if (want == null || !a.county_fips) continue;
+    if (!fromBy.has(a.county_fips)) fromBy.set(a.county_fips, await loadedFrom(a.county_fips));
+    const from = fromBy.get(a.county_fips);
+    if (from != null && want < from && sizeFor(want) < from) {
+      uncovered.push({ label, note: `${label} only has parcels of ${from}+ acres loaded. This project looks from ${want} acre${want === 1 ? '' : 's'}.` });
+    }
   }
   // Older projects that still name towns in their criteria.
   for (const a of searching ? [] : (project.spec.requirements.find((r) => r.field === 'area')?.value ?? [])) {
     const hit = await one("SELECT 1 FROM candidates WHERE COALESCE(city, '') ILIKE ? OR COALESCE(postal_city, '') ILIKE ? LIMIT 1", [`%${a}%`, `%${a}%`]);
-    if (!hit) uncovered.push(a);
+    if (!hit) uncovered.push({ label: a, note: `${a} isn’t loaded yet.` });
   }
   return {
     type: 'FeatureCollection', total, uncovered,

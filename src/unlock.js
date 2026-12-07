@@ -65,25 +65,41 @@ export async function resolvePlace(text) {
   return { place: hit.name || q, label: hit.display_name, fips: c.fips, county: c.county, state };
 }
 
+// The smallest parcel size loaded for a county, as one of SIZES (5 when only 5+ acre parcels are loaded),
+// or null when nothing is loaded. A project asking for smaller parcels than this needs a smaller unlock.
+export async function loadedFrom(fips) {
+  const m = (await one('SELECT min(acres) AS m FROM candidates WHERE county_fips = ?', [fips]))?.m;
+  if (m == null) return null;
+  return [...SIZES].reverse().find((x) => x <= Number(m) + 0.01) ?? SIZES[0];
+}
+// The unlock size that covers a project's smallest wanted acreage (2 acres → 1+).
+export const sizeFor = (acres) => [...SIZES].reverse().find((x) => x <= Number(acres)) ?? SIZES[0];
+
 export async function creditBalance(orgUid) {
   return (await one('SELECT COALESCE(sum(delta), 0)::int AS n FROM credit_ledger WHERE org_uid = ?', [orgUid ?? null])).n;
 }
 
 export async function quote(orgUid, { place, minAcres = 10 }) {
-  minAcres = SIZES.includes(Number(minAcres)) ? Number(minAcres) : 10;
+  // Any acreage rounds down to an unlock size (2 → 1+), so a project's own size can be sent as is.
+  minAcres = SIZES.includes(Number(minAcres)) ? Number(minAcres) : Number(minAcres) > 0 ? sizeFor(minAcres) : 10;
   const p = await resolvePlace(place);
   const c = countyOf(p.fips);
   const loaded = (await one("SELECT count(*)::int AS n FROM candidates WHERE county_fips = ? AND acres >= ? AND excluded IS DISTINCT FROM 'no assessed value (public land, roads or water)'", [p.fips, minAcres])).n;
   const owned = await one(`SELECT unlock_uid, min_acres, created_at FROM county_unlocks WHERE org_uid = ? AND county_fips = ? AND status = 'done'
     AND min_acres <= ? ORDER BY created_at DESC LIMIT 1`, [orgUid ?? null, p.fips, minAcres]);
-  const unlocked = Boolean(owned || c?.loadedByScript);
+  // A county loaded by script (King) is unlocked only down to the size the script loaded; Paydirt can't load it smaller.
+  const from = await loadedFrom(p.fips);
+  const scriptCovers = Boolean(c?.loadedByScript && (from == null || from <= minAcres));
+  const unlocked = Boolean(owned || scriptCovers);
   // One of three stages, so the screen never has to work it out: in_plan, ready or on_request. (`state` is the US state.)
-  const supported = Boolean(c && (c.load || c.loadedByScript));
-  const base = { ...p, minAcres, sizes: SIZES, balance: await creditBalance(orgUid), loaded, unlocked,
+  const supported = Boolean(c && (c.load || scriptCovers));
+  const base = { ...p, minAcres, sizes: SIZES, balance: await creditBalance(orgUid), loaded, unlocked, loadedFrom: from,
     stage: unlocked && loaded ? 'in_plan' : supported ? 'ready' : 'on_request', ...(c ? await ladder(p.fips, unlocked) : { layers: [], covered: 0, of: 0 }) };
   if (!supported) {
     return { ...base, supported: false, parcels: null, credits: null,
-      why: `Paydirt can't load ${p.county}, ${p.state} on its own yet: its parcel source hasn't been connected. Request it and we'll add it.` };
+      why: c?.loadedByScript
+        ? `${p.county}, ${p.state} is loaded for parcels of ${from}+ acres. Paydirt can't load smaller ones on its own yet. Request them and we'll add them.`
+        : `Paydirt can't load ${p.county}, ${p.state} on its own yet: its parcel source hasn't been connected. Request it and we'll add it.` };
   }
   const parcels = await countParcels(p.fips, minAcres);
   return { ...base, supported: true, parcels, credits: priceFor(parcels), includes: c.includes ?? null }; // our costs and markup never leave the server

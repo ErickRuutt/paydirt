@@ -155,8 +155,8 @@
     }
     if (cand.uncovered?.length) {
       // An area of this project with no parcels loaded: one notice, one way in (the "where to search" dialog).
-      $('cList').insertAdjacentHTML('afterbegin', cand.uncovered.map((a) => `<li class="uncovered"><b>${esc(a)} isn’t loaded yet.</b>
-        <span class="btnRow"><button type="button" data-area-dialog="${esc(a)}">See what unlocking takes</button></span></li>`).join(''));
+      $('cList').insertAdjacentHTML('afterbegin', cand.uncovered.map((a) => `<li class="uncovered"><b>${esc(a.note)}</b>
+        <span class="btnRow"><button type="button" data-area-dialog="${esc(a.label)}">See what unlocking takes</button></span></li>`).join(''));
     }
     window.paydirtTaper.apply($('cList'));
   }

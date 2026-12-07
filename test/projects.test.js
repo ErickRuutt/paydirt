@@ -89,7 +89,7 @@ test('an excluded parcel opened directly is hidden as excluded', async (t) => {
 test('a place with no parcels loaded comes back as uncovered, not just an empty list', async () => {
   const p = await createProject({ name: 'test: uncovered', spec: { ...spec, requirements: [...spec.requirements, { field: 'area', value: ['Nowheresville', 'Redmond'] }] } }, user); made.push(p.id);
   const res = await projectCandidates(p, { limit: 1 });
-  assert.deepEqual(res.uncovered, ['Nowheresville']);
+  assert.deepEqual(res.uncovered, [{ label: 'Nowheresville', note: 'Nowheresville isn’t loaded yet.' }]);
 });
 
 test('town names in a spec become the project\'s areas, and the search stays inside their county', async () => {

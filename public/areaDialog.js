@@ -111,8 +111,8 @@ window.paydirtAreas = (() => {
     const head = `<span class="adState"><span class="pill ${tone}">${word}</span> <b>${placeLine(q)}</b></span>`;
     let body;
     if (q.stage === 'on_request') {
-      body = `<span>Paydirt has no parcel source connected for ${esc(q.county)} yet, so it can’t be unlocked with credits. Request it and its status shows here; you’ll be able to unlock it yourself once the source is connected.</span>
-        <span class="btnRow"><button type="button" data-act="request">Request ${esc(q.county)}</button></span>`;
+      body = `<span>${q.why ? esc(q.why) : `Paydirt has no parcel source connected for ${esc(q.county)} yet, so it can’t be unlocked with credits.`} Its status shows here once requested.</span>
+        <span class="btnRow"><button type="button" data-act="request">Request ${esc(q.county)}</button></span>${q.loadedFrom != null ? sizeHtml(q) : ''}`;
     } else if (q.stage === 'in_plan') {
       const there = inProject(q);
       body = `<span>${q.loaded.toLocaleString()} parcels of ${q.minAcres}+ acres are loaded. Nothing more to pay.</span>${ladderHtml(q)}

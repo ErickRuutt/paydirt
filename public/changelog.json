@@ -1,6 +1,25 @@
 [
   {
     "date": "2026-12-07",
+    "title": "Paydirt tells you when an area isn't loaded for your parcel size",
+    "status": "live",
+    "changes": [
+      {
+        "what": "A project's list now says when one of its areas only has bigger parcels loaded than the project asks for, for example \"Poulsbo only has parcels of 5+ acres loaded. This project looks from 2 acres.\" The notice has a button to see what unlocking the smaller parcels takes.",
+        "why": "Counties are unlocked from a minimum parcel size. A 2 to 5 acre project in a county unlocked at 5+ acres showed an empty list with no reason. The old notice only appeared when an area had no parcels at all."
+      },
+      {
+        "what": "When you add a town while starting a project, Paydirt checks it against the size in your sentence, not a fixed 10 acres. It says \"Only 5+ acres loaded\" when that's the case, with the price to unlock your size, and checks again if you change the size.",
+        "why": "The form said \"Loaded\" whenever any land was loaded, even when none of it was the size you asked for."
+      },
+      {
+        "what": "King County below 5 acres now shows as on request, with the reason, instead of \"Unlocked\".",
+        "why": "King County was loaded by a script for parcels of 5+ acres, and Paydirt can't load it smaller on its own yet. Calling it unlocked at every size was a dead end."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-07",
     "title": "Adding a town to a project works again",
     "status": "live",
     "changes": [

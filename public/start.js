@@ -104,8 +104,8 @@
     let state = '<span class="muted">Checking…</span>';
     if (p.error) state = `<span class="msg err">${esc(p.error)}</span>`;
     else if (p.stage === 'in_plan') state = `<span class="pill pass">Loaded</span> <span class="muted">${esc(p.county)}, ${esc(p.state)}</span>`;
-    else if (p.stage === 'ready') state = `<span class="pill review">Not loaded</span> <span class="muted">${esc(p.county)}, ${esc(p.state)}: ${Number(p.parcels).toLocaleString()} parcels of 10+ acres, ${Number(p.credits).toLocaleString()} credits to unlock. You have ${Number(p.balance).toLocaleString()}. You can unlock it from the map once the project exists.</span>`;
-    else if (p.stage === 'on_request') state = `<span class="pill">On request</span> <span class="muted">${esc(p.county)}, ${esc(p.state)} can’t be loaded automatically yet. Keep it and request it from the map.</span>`;
+    else if (p.stage === 'ready') state = `<span class="pill review">${p.loadedFrom != null ? `Only ${p.loadedFrom}+ acres loaded` : 'Not loaded'}</span> <span class="muted">${esc(p.county)}, ${esc(p.state)}: ${Number(p.parcels).toLocaleString()} parcels of ${p.minAcres}+ acres, ${Number(p.credits).toLocaleString()} credits to unlock. You have ${Number(p.balance).toLocaleString()}. Once the project exists, its list will offer the unlock.</span>`;
+    else if (p.stage === 'on_request') state = `<span class="pill">On request</span> <span class="muted">${p.why ? esc(p.why) : `${esc(p.county)}, ${esc(p.state)} can’t be loaded automatically yet.`} Keep it and request it once the project exists.</span>`;
     return `<li><b>${esc(p.place ?? p.asked)}</b> ${state} <button type="button" class="linkBtn" data-drop="${i}">Remove</button></li>`;
   }
 
@@ -182,7 +182,11 @@
     const t = e.target;
     if (t.id === 'incomeIn') { st.income = INCOMES[Number(t.value)]; $('incomeOut').textContent = incomeText(); t.setAttribute('aria-valuetext', `$${st.income},000`); paintSentence(); }
     else if (t.id === 'useText') { st.useText = t.value; paintSentence(); clearTimeout(paint.t); paint.t = setTimeout(count, 350); }
-    else if (t.id === 'minAc' || t.id === 'maxAc') { st.min = $('minAc').value; st.max = $('maxAc').value; paintSentence(); clearTimeout(paint.t); paint.t = setTimeout(count, 350); }
+    else if (t.id === 'minAc' || t.id === 'maxAc') {
+      const minChanged = st.min !== $('minAc').value;
+      st.min = $('minAc').value; st.max = $('maxAc').value; paintSentence(); clearTimeout(paint.t);
+      paint.t = setTimeout(() => { count(); if (minChanged) st.places.filter((p) => !p.error || p.fips).forEach(checkPlace); }, 350);
+    }
     else if (t.id === 'startText') st.brief = t.value;
   });
   box.addEventListener('submit', (e) => { if (e.target.id === 'placeForm') { e.preventDefault(); addPlace($('placeIn').value); } });
@@ -194,10 +198,16 @@
     if (st.places.some((p) => p.asked.toLowerCase() === asked.toLowerCase())) return;
     const p = { asked }; st.places.push(p);
     paint({ focus: st.open === 'where' ? 'editor' : undefined });
+    await checkPlace(p);
+  }
+  // Is the place loaded for the size in the sentence? Checked again when the size changes.
+  async function checkPlace(p) {
     try {
-      const q = await api(`/api/areas/quote?${new URLSearchParams({ place: asked, minAcres: '10' })}`);
-      Object.assign(p, { place: q.place, fips: q.fips, county: q.county, state: q.state, stage: q.loaded > 0 ? 'in_plan' : q.stage, // land already loaded is searchable today, whoever unlocked it
-        parcels: q.parcels, credits: q.credits, balance: q.balance,
+      const q = await api(`/api/areas/quote?${new URLSearchParams({ place: p.asked, minAcres: n(st.min) ?? '10' })}`);
+      // Land already loaded is searchable today, whoever unlocked it, but only when it reaches down to this size.
+      const covered = q.stage === 'in_plan' || (q.parcels && q.loaded >= q.parcels * 0.95);
+      Object.assign(p, { place: q.place, fips: q.fips, county: q.county, state: q.state, stage: covered ? 'in_plan' : q.stage,
+        parcels: q.parcels, credits: q.credits, balance: q.balance, minAcres: q.minAcres, loadedFrom: q.loadedFrom, why: q.why ?? null, error: null,
         whole: /county$/i.test(q.place ?? '') || q.place === q.county });
     } catch (err) { p.error = err.message; }
     if (!st.places.includes(p)) return;
