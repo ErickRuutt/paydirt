@@ -44,6 +44,11 @@
     <div id="saved"><p class="muted">Loading…</p></div>
     <p id="msg" class="msg"></p>
   </section>
+  <section class="block" id="holdersSec" hidden>
+    <div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>biggest landholders</h2><span class="lblish">in this project's areas</span></div>
+    <div id="holders"></div>
+    <p class="muted small">Private owners with two or more parcels of 1+ acre here, by total acres. Companies are matched on name, people on name and mailing address. View opens their largest parcel, which lists the rest.</p>
+  </section>
   <section class="block" id="townsSec" hidden>
     <div class="block-head"><h2 class="title"><i class="tilt" aria-hidden="true"></i>towns in this project</h2><span id="townsFor" class="lblish"></span></div>
     <div id="towns"></div>
@@ -151,6 +156,21 @@
     } catch { $('townsSec').hidden = true; }
   }
   loadTowns();
+  // Who holds the most land where this project is looking. A failure here never hides the saved list.
+  const OWNER = { individual: 'Person', trust: 'Trust or estate', llc: 'LLC', company: 'Company' };
+  async function loadHolders() {
+    try {
+      const { holders } = await api(`/api/projects/${id}/landholders`);
+      $('holdersSec').hidden = !holders.length;
+      $('holders').innerHTML = `<div class="table-wrap"><table class="grid">
+        <thead><tr><th>Owner</th><th>Parcels</th><th>Acres</th><th>Where</th><th></th></tr></thead>
+        <tbody>${holders.map((h) => `<tr><td><b>${esc(h.name)}</b> <span class="muted small">${esc(OWNER[h.type] ?? '')}</span></td><td>${h.parcels}</td>
+          <td class="nowrap">${Math.round(h.acres).toLocaleString()} ac</td><td>${esc(h.towns.join(', '))}</td>
+          <td class="nowrap"><button type="button" class="ghost" data-holder="${esc(h.pin)}">View</button></td></tr>`).join('')}</tbody></table></div>`;
+    } catch { $('holdersSec').hidden = true; }
+  }
+  $('holders').addEventListener('click', (e) => { const b = e.target.closest('[data-holder]'); if (b) paydirtProperty.open(id, b.dataset.holder); });
+  loadHolders();
   try { await load(); } catch (e) { $('saved').innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
 })();
 </script>

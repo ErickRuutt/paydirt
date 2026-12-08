@@ -1,6 +1,29 @@
 [
   {
     "date": "2026-12-07",
+    "title": "Who owns the land: owner roll-ups",
+    "status": "live",
+    "changes": [
+      {
+        "what": "The parcel panel now lists the rest of the owner's land that Paydirt holds: how many other parcels, total acres, which towns, and each parcel with a View button. Companies are matched on their name however the county spells it (\"D.R. Horton-Texas, Ltd.\" and \"D R HORTON - TEXAS LTD\" are one owner). People are matched on name and mailing address, so two people with the same name stay apart.",
+        "why": "An owner who holds several parcels is a different conversation than a one-parcel owner: a developer, a family ranch or a land bank. Seeing it on the parcel means you know who you're dealing with before you call."
+      },
+      {
+        "what": "Each project page has a \"biggest landholders\" table: the private owners with two or more parcels of 1+ acre in the project's areas, ranked by total acres. View opens their largest parcel, which lists the rest.",
+        "why": "It answers \"who holds the most land where we're looking\" in one place, which is where land assembly and off-market deals usually start."
+      },
+      {
+        "what": "Owner types are more accurate. Partnerships named \"Ltd\" and builders and developers now count as companies instead of individuals. Water boards, transit agencies, toll and improvement authorities, tribes and \"U S A\" now count as government, and about 900 such Texas parcels are taken out of search like other public land. A company marker now wins over a place word, so \"County Road 174 LLC\" and \"Design District LP\" stay private.",
+        "why": "Grouping owners showed these mistakes: federal land and DART tracks were showing as sites a person owns, and some private companies were being treated as government."
+      },
+      {
+        "what": "Owners marked confidential (Texas hides some, such as peace officers and judges) are never grouped. Holdings only list parcels in counties your organization can open. King County owners come from the buyer on the last recorded sale, as the parcel panel already showed; Pierce and Kitsap have no owner names in their public data, so they have no roll-ups yet.",
+        "why": "Grouping every confidential owner together would invent a giant landholder that doesn't exist, and holdings shouldn't reveal parcels in a county you haven't unlocked."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-07",
     "title": "Dallas–Fort Worth: Dallas, Tarrant, Collin and Denton counties",
     "status": "live",
     "changes": [

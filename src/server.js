@@ -27,7 +27,8 @@ import { getOutreach, setContact, logOutreach, removeOutreach } from './outreach
 import { countyOf } from './counties.js';
 import { coverage, countyList, listRequests, requestArea, AREA_KINDS, AREA_STATUSES } from './areas.js';
 import { quote, unlockCounty, listUnlocks, creditBalance, resolvePlace, SIZES } from './unlock.js';
-import { listAreas, addArea, removeArea, areaLabel } from './projectAreas.js';
+import { listAreas, addArea, removeArea, areaLabel, areaFilter } from './projectAreas.js';
+import { holdingsOf, biggestHolders, openCounties } from './owners.js';
 import { listTowns, getTown, projectSentiment } from './sentiment.js';
 
 const criteria = JSON.parse(readFileSync(new URL('../criteria.json', import.meta.url)));
@@ -249,6 +250,11 @@ app.post('/api/areas/requests', wrap(async (req, res) => {
 // ---------- Feedback (saved here, copied to Notion for review) ----------
 // Developer Sentiment: shared readings, the same for every organization.
 app.get('/api/sentiment', wrap(async (_req, res) => res.json({ towns: await listTowns() })));
+// The owners holding the most land in a project's search areas.
+app.get('/api/projects/:id/landholders', wrap(async (req, res) => {
+  const p = await projectOr404(req.params.id, req);
+  res.json({ holders: await biggestHolders(areaFilter(p.areas), { counties: await openCounties(req.user?.orgUid) }) });
+}));
 app.get('/api/projects/:id/sentiment', wrap(async (req, res) => res.json(await projectSentiment(await projectOr404(req.params.id, req)))));
 app.get('/api/sentiment/:id', wrap(async (req, res) => res.json(await getTown(req.params.id))));
 
@@ -267,15 +273,17 @@ app.get('/api/home', wrap(async (req, res) => {
 
 // Parcel facts shared by every project (the data layer).
 app.get('/api/candidates/:pin/profile', wrap(async (req, res) => {
-  const c = await one('SELECT pin, lat, lng, county_fips, owner_name, deed_date FROM candidates WHERE pin = ?', [req.params.pin]);
+  const c = await one('SELECT pin, lat, lng, county_fips, owner_name, owner_key, deed_date FROM candidates WHERE pin = ?', [req.params.pin]);
   if (!c) throw httpError(404, 'Candidate not found.');
+  // Everything else this parcel's owner holds; a failure here never hides the rest of the profile.
+  const holdings = (c.owner_key ? openCounties(req.user?.orgUid).then((counties) => holdingsOf(c.owner_key, { counties, exceptPin: c.pin })) : Promise.resolve(null)).catch(() => null);
   // Texas has no sales table (and its pins aren't King County numbers): ownership is the appraisal district's
   // owner of record and the date of the last deed.
   if (String(c.county_fips ?? '').startsWith('48')) {
     const p = await profileFor('0', c.lat, c.lng);
-    return res.json({ ...p, ownership: deedOwnership(c) });
+    return res.json({ ...p, ownership: deedOwnership(c), holdings: await holdings });
   }
-  res.json(await profileFor(c.pin, c.lat, c.lng));
+  res.json({ ...(await profileFor(c.pin, c.lat, c.lng)), holdings: await holdings });
 }));
 
 function deedOwnership(c) {

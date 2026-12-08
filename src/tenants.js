@@ -53,9 +53,12 @@ export function classifyBusiness(name, brand) {
 export function ownerType(name) {
   const s = String(name ?? '').toUpperCase();
   if (!s.trim()) return null;
-  if (/\b(CITY OF|COUNTY|STATE OF|SCHOOL DIST|PORT OF|UNITED STATES|DEPT OF|DISTRICT|TRIBE|WSDOT)\b/.test(s)) return 'government';
+  // A company marker wins over a place word: "COUNTY ROAD 174 LLC" and "DESIGN DISTRICT LP" are private.
+  const firm = /\b(L\s?L\s?C|LLC|L\s?P|LP|LTD|LLLP|INC|CORP|CORPORATION|COMPANY|CO|PARTNERS|PARTNERSHIP|GROUP|COOPERATIVE|CHURCH)\b/.test(s);
+  if (/^(U\s?S\s?A|UNITED STATES)\b/.test(s) || (!firm && /\b(CITY OF|COUNTY|STATE OF|SCHOOL DIST|PORT OF|UNITED STATES|DEPT OF|DISTRICT|TRIBES?|WSDOT|ISD|AUTHORITY|RAPID TRANSIT|MUNICIPAL|WATER BOARD|SCHOOL BOARD)\b/.test(s))) return 'government';
   if (/\b(TRUST|TRUSTEE|ESTATE OF|LIVING TR|FAMILY TR|REVOCABLE)\b/.test(s)) return 'trust';
   if (/\b(INC|CORP|CORPORATION|COMPANY|STORES|CO\b|L\s?P\b|LP\b|REIT|HOLDINGS|PROPERTIES|PARTNERS|INVESTMENTS?|REALTY|REAL ESTATE|BANK)\b/.test(s)) return 'company';
   if (/\b(L\s?L\s?C|LLC)\b/.test(s)) return 'llc';
+  if (/\b(LTD|LLLP|PARTNERSHIP|DEVELOPMENT|DEVELOPERS|HOMES|BUILDERS|VENTURES|ENTERPRISES|GROUP|ASSOCIATES|MANAGEMENT|RESOURCES|COOPERATIVE|CHURCH|MINISTRIES)\b/.test(s)) return 'company';
   return 'individual';
 }

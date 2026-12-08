@@ -594,3 +594,8 @@ UPDATE project_properties SET notes = '' WHERE pp_uid IN (SELECT pp_uid FROM mov
 -- non-disclosure state). Washington owners come from the King sales table instead, so these stay empty there.
 ALTER TABLE candidates ADD COLUMN IF NOT EXISTS owner_name TEXT;
 ALTER TABLE candidates ADD COLUMN IF NOT EXISTS deed_date DATE;
+
+-- One key per owner, so an owner's land can be added up across towns and counties (src/owners.js). Companies key on
+-- their cleaned-up name; people on name and mailing address. Confidential and blank owners have none.
+ALTER TABLE candidates ADD COLUMN IF NOT EXISTS owner_key TEXT;
+CREATE INDEX IF NOT EXISTS candidates_owner_key ON candidates (owner_key) WHERE owner_key IS NOT NULL;

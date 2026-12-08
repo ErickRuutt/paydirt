@@ -88,7 +88,7 @@ window.paydirtProperty = (() => {
     const b = new maplibregl.LngLatBounds(); eachCoord(c.geometry, (x) => b.extend(x));
     map.fitBounds(b, { padding: 70, maxZoom: 17, duration: 0 });
     render(c, project ?? { chips: [] }, catalog);
-    api(`/api/candidates/${encodeURIComponent(pin)}/profile`).then((r) => { if (current?.pin === pin) renderOwnership(r.ownership); })
+    api(`/api/candidates/${encodeURIComponent(pin)}/profile`).then((r) => { if (current?.pin === pin) { renderOwnership(r.ownership); renderHoldings(r.holdings); } })
       .catch((e) => { const el = document.getElementById('pmOwn'); if (el) el.textContent = e.message; });
   }
 
@@ -111,7 +111,8 @@ window.paydirtProperty = (() => {
       <section><h2>Owner</h2>
         <div data-taper="2">${(c.signals ?? []).map((s) => `<span class="chip">${esc(s)}</span>`).join('') || '<span class="muted">No owner signals.</span>'}</div>
         <dl><dt>Tax bill mailed to</dt><dd>${esc(c.mail_city_state || '—')}</dd></dl>
-        <div id="pmOwn" class="muted small">Loading ownership history…</div></section>
+        <div id="pmOwn" class="muted small">Loading ownership history…</div>
+        <div id="pmHold"></div></section>
       <section><h2>Land</h2><dl>
         <dt>Current use</dt><dd>${esc(c.present_use || '—')}</dd>
         <dt>Land value</dt><dd>${usd(c.land_value)}${landPerAc ? ` (${usd(landPerAc)}/ac)` : ''}</dd>
@@ -134,6 +135,22 @@ window.paydirtProperty = (() => {
     el.className = '';
     el.innerHTML = `${paydirtOutreach.ownerHtml(o.owner)}<dl><dt>Last transfer</dt><dd>${esc(o.lastTransfer.date)} · ${esc(o.lastTransfer.kind)} (${o.yearsSinceTransfer} yrs ago)</dd>
       <dt>Last market sale</dt><dd>${lm ? `${esc(lm.date)} · ${usd(lm.price)}` : 'None on record'}</dd></dl>`;
+  }
+
+  // The rest of this owner's land that Paydirt holds (1+ acre parcels in counties this organization can open).
+  function renderHoldings(h) {
+    const el = document.getElementById('pmHold'); if (!el) return;
+    const others = h ? h.parcels - 1 : 0;
+    if (others < 1) { el.innerHTML = h ? '<p class="muted small">No other land on record for this owner.</p>' : ''; return; }
+    const places = h.places.map((p) => `${esc(p.town ?? p.county)} <span class="muted">${p.parcels} · ${ac(p.acres)}</span>`).join(' · ');
+    el.innerHTML = `<h3 class="holdH">Also owns ${others.toLocaleString()} other ${others === 1 ? 'parcel' : 'parcels'} · ${ac(h.acres)} in all</h3>
+      <p class="small">${places}</p>
+      <div class="biz" data-taper="4">${h.list.map((p) => `<div class="bizRow"><span><b>${esc(p.address || p.town || p.county)}</b> <span class="muted">${esc([p.address ? p.town : null, p.county].filter(Boolean).join(', '))}${p.deedDate ? ` · deed ${esc(p.deedDate.slice(0, 4))}` : ''}</span></span>
+        <span class="nowrap">${ac(p.acres)} <button type="button" class="ghost small" data-holding="${esc(p.pin)}">View</button></span></div>`).join('')}</div>
+      ${others > h.list.length ? `<p class="muted small">Largest ${h.list.length} shown.</p>` : ''}
+      <p class="muted small">Parcels of 1+ acre Paydirt has loaded, matched on the owner's name${h.type === 'individual' ? ' and mailing address' : ''}.</p>`;
+    window.paydirtTaper?.apply(el);
+    el.onclick = (e) => { const b = e.target.closest('[data-holding]'); if (b) open(current.projectId, b.dataset.holding); };
   }
 
   function paintSave() {

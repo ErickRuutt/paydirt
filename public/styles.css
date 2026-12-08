@@ -385,6 +385,7 @@ body.map .sidenav { grid-row: 1; }
 }
 .tagRow { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .biz { display: grid; gap: var(--sp-2); }
+.holdH { font-size: var(--fs-body); margin: var(--sp-3) 0 var(--sp-1); }
 .bizRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: start; font-size: var(--fs-body); }
 .zrow { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: var(--sp-2); align-items: center; font-size: var(--fs-body); }
 .fields { max-height: 256px; overflow-y: auto; font-size: var(--fs-small); }

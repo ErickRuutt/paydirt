@@ -5,6 +5,7 @@ import { countyOf, countParcels } from './counties.js';
 import { fillAddresses } from './addresses.js';
 import { fillZones, fillZoneKinds } from './zoneLayers.js';
 import { fillDemand } from './demand.js';
+import { fillOwners } from './owners.js';
 import { closeRequestsFor } from './areas.js';
 import { ladder, recordDatasets } from './datasets.js';
 import { addArea } from './projectAreas.js';
@@ -171,6 +172,7 @@ export async function loadCounty(fips, minAcres) {
   await fillZones(fips).catch((e) => console.error(`Zones for ${fips}: ${e.message}`));
   await fillZoneKinds(fips).catch((e) => console.error(`Zone kinds for ${fips}: ${e.message}`));
   await fillDemand(fips).catch((e) => console.error(`Nearby households for ${fips}: ${e.message}`));
+  await fillOwners(fips).catch((e) => console.error(`Owners for ${fips}: ${e.message}`));
   return rows.length;
 }
 
