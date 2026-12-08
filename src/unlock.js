@@ -87,9 +87,10 @@ export async function quote(orgUid, { place, minAcres = 10 }) {
   const loaded = (await one("SELECT count(*)::int AS n FROM candidates WHERE county_fips = ? AND acres >= ? AND excluded IS DISTINCT FROM 'no assessed value (public land, roads or water)'", [p.fips, minAcres])).n;
   const owned = await one(`SELECT unlock_uid, min_acres, created_at FROM county_unlocks WHERE org_uid = ? AND county_fips = ? AND status = 'done'
     AND min_acres <= ? ORDER BY created_at DESC LIMIT 1`, [orgUid ?? null, p.fips, minAcres]);
-  // A county loaded by script (King) is unlocked only down to the size the script loaded; Paydirt can't load it smaller.
+  // A county loaded by script (King, the Texas counties) is unlocked only once the script has run, and only down
+  // to the size it loaded; Paydirt can't load it smaller on its own.
   const from = await loadedFrom(p.fips);
-  const scriptCovers = Boolean(c?.loadedByScript && (from == null || from <= minAcres));
+  const scriptCovers = Boolean(c?.loadedByScript && from != null && from <= minAcres);
   const unlocked = Boolean(owned || scriptCovers);
   // One of three stages, so the screen never has to work it out: in_plan, ready or on_request. (`state` is the US state.)
   const supported = Boolean(c && (c.load || scriptCovers));
@@ -97,7 +98,9 @@ export async function quote(orgUid, { place, minAcres = 10 }) {
     stage: unlocked && loaded ? 'in_plan' : supported ? 'ready' : 'on_request', ...(c ? await ladder(p.fips, unlocked) : { layers: [], covered: 0, of: 0 }) };
   if (!supported) {
     return { ...base, supported: false, parcels: null, credits: null,
-      why: c?.loadedByScript
+      why: c?.loadedByScript && from == null
+        ? `${p.county}, ${p.state} has a parcel source, but it hasn't been loaded yet. Request it and we'll load it.`
+        : c?.loadedByScript
         ? `${p.county}, ${p.state} is loaded for parcels of ${from}+ acres. Paydirt can't load smaller ones on its own yet. Request them and we'll add them.`
         : `Paydirt can't load ${p.county}, ${p.state} on its own yet: its parcel source hasn't been connected. Request it and we'll add it.` };
   }
@@ -145,12 +148,13 @@ export async function unlockCounty(user, { place, minAcres, projectId }) {
 
 const COLS = ['pin', 'address', 'city', 'postal_city', 'zip', 'acres', 'zoning', 'sports_verdict', 'sports_note', 'zoning_source', 'present_use',
   'land_value', 'impr_value', 'mail_address', 'mail_city_state', 'absentee', 'out_of_state', 'lat', 'lng', 'geometry_json',
-  'years_held', 'years_since_transfer', 'signals', 'excluded', 'tags', 'businesses', 'owner_type', 'current_use', 'county_fips'];
+  'years_held', 'years_since_transfer', 'signals', 'excluded', 'tags', 'businesses', 'owner_type', 'current_use', 'county_fips',
+  'zone_name', 'zoning_basis', 'owner_name', 'deed_date'];
 
 // Replace a county's rows in one transaction, so a failed load leaves the old rows in place.
 export async function loadCounty(fips, minAcres) {
   const c = countyOf(fips);
-  const { rows, source, sourceLabel } = await c.load(minAcres);
+  const { rows, source, sourceLabel } = await (c.load ?? c.scriptLoad)(minAcres);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');

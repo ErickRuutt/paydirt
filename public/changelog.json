@@ -1,6 +1,33 @@
 [
   {
     "date": "2026-12-07",
+    "title": "Dallas–Fort Worth: Dallas, Tarrant, Collin and Denton counties",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Paydirt can load parcels of 1+ acres in Dallas, Tarrant, Collin and Denton counties from each county's appraisal district. Each parcel has its owner's name and mailing address, appraised land and building values, its state property-type code (vacant, farm or ranch, commercial and so on), whether it's on agricultural valuation, and the date of its last deed.",
+        "why": "Field House wants to look in Dallas–Fort Worth. These four counties publish this for free, so it costs nothing to add. The other seven DFW counties don't publish it in a form Paydirt can read yet, so they stay on request."
+      },
+      {
+        "what": "Texas parcels outside city limits show \"No zoning\" and count as allowed for any use, with a note to check deed restrictions, the county's subdivision and floodplain rules, and a nearby city's extraterritorial jurisdiction (ETJ). Parcels inside a city show the zone where the county records it (Dallas County does), and the city's rules are still unread.",
+        "why": "Texas counties can't zone (Local Government Code chapter 231), so outside city limits there's no zoning rule to read. That's a real answer for about 4 in 10 of these parcels, and it was free."
+      },
+      {
+        "what": "For Texas parcels, the parcel panel shows the owner of record and the last deed date, and says that sale prices aren't public.",
+        "why": "Texas doesn't disclose sale prices, so the panel had nothing to show and said \"No recorded sales\". How long an owner has held land is still a strong sign of who might sell."
+      },
+      {
+        "what": "Nearby households, incomes and families now cover Dallas–Fort Worth and the counties around it, from the Census's 2024 five-year survey.",
+        "why": "Fit scores count the households within 10 miles of a site. Without Texas census data, every Texas site would have scored as if nobody lived nearby."
+      },
+      {
+        "what": "Loading a county's parcels now gets every page from services that send 1,000 records at a time instead of 2,000.",
+        "why": "The Tarrant and Dallas services send 1,000 at a time, and the loader skipped every other page. All the Washington sources send 2,000, so no Washington data was missing."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-07",
     "title": "Paydirt tells you when an area isn't loaded for your parcel size",
     "status": "live",
     "changes": [

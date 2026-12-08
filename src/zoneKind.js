@@ -33,7 +33,7 @@ const BY_NAME = [
   [/rural/i, 'rural'],
   [/industrial|manufactur|warehouse/i, 'industrial'],
   [/commercial|business|retail|office/i, 'commercial'],
-  [/residential|dwelling|housing/i, 'residential'],
+  [/residential|dwelling|housing|single[- ]family|multi[- ]?family|duplex|townhouse|apartment/i, 'residential'],
 ];
 
 export function zoneKind({ county_fips, city, zoning, zone_name } = {}) {

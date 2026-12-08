@@ -121,6 +121,15 @@ function zoningFindings(c, project, d) {
   const useText = useLabel(project);
   const zone = c.zoning ? `Zone ${c.zoning}` : 'No zone on record';
   const place = c.city ? titleCase(c.city) : countyName(c);
+  // Texas land outside city limits: no zoning applies to any use (counties can't zone), so this is known for every project.
+  if (c.zoning_basis === 'state-law') {
+    const src = c.zoning_source ? [{ label: 'Texas Local Government Code ch. 231', url: c.zoning_source }] : [];
+    return [
+      { key: 'zoning', label: 'Zoning', verdict: 'favorable', basis: 'known', finding: `Outside city limits in ${countyName(c)}: no zoning. ${c.sports_note ?? ''}`.trim(), sources: src, dealBreaker: false,
+        check: 'Check deed restrictions, the county\u2019s subdivision and floodplain rules, and whether a nearby city\u2019s extraterritorial jurisdiction (ETJ) covers it.' },
+      { key: 'entitlement', label: 'Entitlement path', verdict: 'favorable', basis: 'likely', finding: 'No rezoning or use permit. Expect a county development or plat permit, plus septic or utility approvals.', sources: src, dealBreaker: false, check: null },
+    ];
+  }
   if (!checksSportsZoning(project.spec)) {
     return [
       unknown('zoning', 'Zoning', `${zone}. Paydirt hasn't read ${place}'s rules for ${useText} yet.`, `Read ${place}'s use table for ${useText}, or request it on the Areas page.`),

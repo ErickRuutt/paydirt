@@ -1,5 +1,6 @@
 import { ownerType, CORPORATE_MAIL } from './tenants.js';
 import { townsFor, townOf } from './towns.js';
+import { TX_COUNTIES, loadTexas } from './texas.js';
 
 // Counties Paydirt can load, keyed by FIPS. Each one names its free public parcel layer (an ArcGIS
 // MapServer/FeatureServer layer), the field that holds acres, and — when an adapter exists — how to turn
@@ -67,13 +68,30 @@ function statewide(fips) {
     sources: { parcels: { label: 'Washington statewide parcels (2026)', url: 'https://geo.wa.gov/' }, assessor: { label: `${name} County Assessor`, url: null } } };
 }
 
-export const countyOf = (fips) => COUNTIES[fips] ?? statewide(fips);
-// Every county Paydirt can name today (Washington's 39), in alphabetical order.
-export const allCounties = () => Object.entries(WA_NAMES).map(([code, name]) => ({ fips: `53${code}`, name: `${name} County`, state: 'WA' })).sort((x, y) => x.name.localeCompare(y.name));
+// ---------- Texas: the four core Dallas–Fort Worth counties (src/texas.js) ----------
+// Each appraisal district publishes owner, values, state property-type code and last deed date. They load from
+// scripts/load-county.js (Dallas needs DCAD's 207 MB roll file), so they're script-loaded: free to every account.
+function texas(fips) {
+  const t = TX_COUNTIES[fips];
+  if (!t) return null;
+  return { fips: String(fips), name: t.name, state: 'TX', layer: t.layer, loadedByScript: true, scriptLoad: (min) => loadTexas(String(fips), min), townsFromCensus: true,
+    includes: 'owner name and mailing address, appraised values, state property-type code, ag valuation and last deed date',
+    layers: { parcels: YES, owners: YES, sales: { state: 'partial', note: 'Last deed date only. Texas doesn\u2019t disclose sale prices.' },
+      zoning: { state: 'partial', note: 'Outside city limits there is no zoning (Texas counties can\u2019t zone). Inside cities, the city\u2019s rules haven\u2019t been read yet.' },
+      environment: PER_SITE },
+    where: t.where, sources: { parcels: { label: t.source.label, url: t.layer }, assessor: { label: t.source.label.split(',')[0], url: t.source.url } } };
+}
+
+export const countyOf = (fips) => COUNTIES[fips] ?? statewide(fips) ?? texas(fips);
+// Every county Paydirt can name today (Washington's 39 and four in Texas), in alphabetical order.
+export const allCounties = () => [...Object.entries(WA_NAMES).map(([code, name]) => ({ fips: `53${code}`, name: `${name} County`, state: 'WA' })),
+  ...Object.entries(TX_COUNTIES).map(([fips, t]) => ({ fips, name: t.name, state: 'TX' }))].sort((x, y) => x.name.localeCompare(y.name) || x.state.localeCompare(y.state));
 // Can Paydirt load (or has it loaded) this county without anyone building anything?
 export const isLoadable = (fips) => { const c = countyOf(fips); return Boolean(c?.load || c?.loadedByScript); };
-// "Pierce County, WA" → '53053' (Washington only; other states have no source yet).
+// "Pierce County, WA" → '53053'; "Denton County, TX" → '48121' (the four Texas counties with a source).
 export function fipsForCounty(text) {
+  const tx = String(text ?? '').match(/([A-Za-z .'-]+?) County,\s*(TX|Texas)\b/i);
+  if (tx) return Object.entries(TX_COUNTIES).find(([, t]) => t.name.toLowerCase() === `${tx[1].trim().toLowerCase()} county`)?.[0] ?? null;
   const m = String(text ?? '').match(/([A-Za-z .'-]+?) County,\s*WA\b/i);
   if (!m) return null;
   const code = Object.entries(WA_NAMES).find(([, n]) => n.toLowerCase() === m[1].trim().toLowerCase())?.[0];
@@ -97,20 +115,22 @@ export async function countParcels(fips, minAcres) {
   return (await arcgis(c.layer, { where: c.where(minAcres), returnCountOnly: 'true' })).count;
 }
 
-// Page through a layer's matches (2,000 at most per page on these services).
+// Page through a layer's matches. Asks for 2,000 a page, but a service may cap pages lower (Dallas's at 1,000),
+// so the next page starts after what actually came back.
 export async function fetchAll(layer, params) {
   const feats = [];
-  for (let offset = 0; ; offset += 2000) {
+  for (let offset = 0; ;) {
     const j = await arcgis(layer, { ...params, orderByFields: 'OBJECTID', resultOffset: String(offset), resultRecordCount: '2000',
       outSR: '4326', maxAllowableOffset: '0.00005', geometryPrecision: '6', returnGeometry: 'true' });
     feats.push(...j.features);
-    if (j.features.length < 2000 && !j.exceededTransferLimit) break;
+    offset += j.features.length;
+    if (!j.features.length || (j.features.length < 2000 && !j.exceededTransferLimit)) break;
   }
   return feats;
 }
 
 // Real (not projected) area of WGS84 rings in acres: spherical excess, good to well under 1% at parcel scale.
-function acresOf(rings) {
+export function acresOf(rings) {
   const R = 6378137, k = Math.PI / 180;
   let total = 0;
   for (const r of rings) {
@@ -210,7 +230,7 @@ const CLALLAM_ZIPS = { 98382: 'SEQUIM', 98362: 'PORT ANGELES', 98363: 'PORT ANGE
 const CLALLAM_FIELDS = 'GEO_12,ACRES_GIS,VALUE_LAND,VALUE_IMPR,LUDESC_RES,LUDESC_OTH,ZONING,CITY,ZIP_CODE,OWN_LAST,OWN_FIRST,OWN_ADDR1,OWN_CITY,OWN_STATE,MDOC_DATE,zoning_url,FLOOD_ZONE,UGA,OBJECTID';
 const PUBLIC_OWNER = /\b(STATE OF|DEPT OF|DEPARTMENT OF|UNITED STATES|USA\b|COUNTY|CITY OF|PORT OF|SCHOOL DIST|PUD\b|TRIBE|TRIBAL|NATIONAL PARK|FOREST SERVICE|PARKS)\b/i;
 
-function centroid(geom) {
+export function centroid(geom) {
   const rings = geom?.rings ?? [];
   let best = null, bestA = 0;
   for (const r of rings) {

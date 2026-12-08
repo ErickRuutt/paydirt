@@ -589,3 +589,8 @@ WITH moved AS (
   FROM project_properties pp WHERE COALESCE(pp.notes, '') <> ''
   ON CONFLICT (outreach_uid) DO NOTHING RETURNING pp_uid)
 UPDATE project_properties SET notes = '' WHERE pp_uid IN (SELECT pp_uid FROM moved);
+
+-- Texas appraisal districts publish the owner's name and the date of the last deed (no sale prices: Texas is a
+-- non-disclosure state). Washington owners come from the King sales table instead, so these stay empty there.
+ALTER TABLE candidates ADD COLUMN IF NOT EXISTS owner_name TEXT;
+ALTER TABLE candidates ADD COLUMN IF NOT EXISTS deed_date DATE;

@@ -94,14 +94,15 @@ window.paydirtOutreach = (() => {
   // The owner on record, and for a company the way to find the people behind it. Paydirt does not fetch the
   // filing: the state's search is closed to automated lookups, so the person goes there with the name copied.
   const OWNER_KIND = { individual: 'Individual', trust: 'Family trust or estate', llc: 'LLC', company: 'Company', government: 'Government' };
-  const LOOKUPS = [['Secretary of State business search', 'https://ccfs.sos.wa.gov/#/BusinessSearch'], ['Department of Revenue business lookup', 'https://secure.dor.wa.gov/gteunauth/_/']];
+  const LOOKUPS = { WA: [['Secretary of State business search', 'https://ccfs.sos.wa.gov/#/BusinessSearch'], ['Department of Revenue business lookup', 'https://secure.dor.wa.gov/gteunauth/_/']],
+    TX: [['Comptroller taxable entity search', 'https://comptroller.texas.gov/taxes/franchise/account-status/search']] };
   function ownerHtml(owner) {
     if (!owner?.name) return '';
     const company = owner.type === 'llc' || owner.type === 'company';
     return `<dl><dt>Owner on record</dt><dd>${esc(owner.name)}${OWNER_KIND[owner.type] ? ` <span class="muted">· ${OWNER_KIND[owner.type]}</span>` : ''}</dd></dl>
       ${company ? `<div class="whoBehind"><p><b>Who is behind it?</b> The state’s filing lists the company’s governors and registered agent. Copy the name, search for it, and record who you find as this site’s contact.</p>
         <p class="whoActs"><button type="button" class="secondary" data-copy="${esc(owner.name)}">Copy name</button>
-          ${LOOKUPS.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t} ↗</a>`).join('')}</p></div>` : ''}`;
+          ${(LOOKUPS[owner.state] ?? LOOKUPS.WA).map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t} ↗</a>`).join('')}</p></div>` : ''}`;
   }
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-copy]'); if (!b) return;

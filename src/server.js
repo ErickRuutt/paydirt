@@ -5,6 +5,7 @@ import { all, one, run, totalSpend } from './db.js';
 import { searchParcels, enrichParcel, hasKey, keySource, httpError } from './mireye.js';
 import { storeMatches, parcelsGeoJSON } from './parcels.js';
 import { ownershipFor } from './ownership.js';
+import { ownerType } from './tenants.js';
 import { reachFor, reachWithin, blockGroupsGeoJSON, hasDemographics } from './demographics.js';
 import { getIsochrones, contoursByMinutes, pointInGeometry, hasMapbox } from './isochrone.js';
 import { KEY_FIELDS } from './candidates.js';
@@ -266,10 +267,25 @@ app.get('/api/home', wrap(async (req, res) => {
 
 // Parcel facts shared by every project (the data layer).
 app.get('/api/candidates/:pin/profile', wrap(async (req, res) => {
-  const c = await one('SELECT pin, lat, lng FROM candidates WHERE pin = ?', [req.params.pin]);
+  const c = await one('SELECT pin, lat, lng, county_fips, owner_name, deed_date FROM candidates WHERE pin = ?', [req.params.pin]);
   if (!c) throw httpError(404, 'Candidate not found.');
+  // Texas has no sales table (and its pins aren't King County numbers): ownership is the appraisal district's
+  // owner of record and the date of the last deed.
+  if (String(c.county_fips ?? '').startsWith('48')) {
+    const p = await profileFor('0', c.lat, c.lng);
+    return res.json({ ...p, ownership: deedOwnership(c) });
+  }
   res.json(await profileFor(c.pin, c.lat, c.lng));
 }));
+
+function deedOwnership(c) {
+  const date = c.deed_date ? new Date(c.deed_date).toISOString().slice(0, 10) : null;
+  const years = date ? Math.round(((Date.now() - Date.parse(date)) / (365.25 * 864e5)) * 10) / 10 : null;
+  if (!c.owner_name && !date) return { available: true, records: 0, signals: ['no owner or deed on record'] };
+  return { available: true, records: date ? 1 : 0, deedOnly: true, state: 'TX',
+    owner: c.owner_name ? { name: c.owner_name, type: ownerType(c.owner_name), since: date, state: 'TX' } : null,
+    lastTransfer: date ? { date, kind: 'deed recorded', years } : null, lastMarketSale: null, yearsSinceTransfer: years, yearsSinceMarketSale: null, signals: [] };
+}
 
 app.post('/api/candidates/:pin/enrich', wrap(async (req, res) => {
   const c = await one('SELECT pin, lat, lng FROM candidates WHERE pin = ?', [req.params.pin]);

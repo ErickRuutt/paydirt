@@ -1,13 +1,16 @@
-// Import Census block groups for Washington: shapes (TIGERweb, no key) and ACS 5-year households by income
-// (Census API, needs CENSUS_API_KEY). Statewide, so a site's 10-mile reach can cross county lines.
-// Usage: npm run import:census -- [county code …]   (three digits, e.g. 033 053; default: all 39 counties)
+// Import Census block groups: shapes (TIGERweb, no key) and ACS 5-year households by income (Census API, needs
+// CENSUS_API_KEY). Whole regions, so a site's 10-mile reach can cross county lines.
+// Usage: npm run import:census -- [county code …]   (three digits, e.g. 033 053; default: every county Paydirt names in the state)
+//        CENSUS_STATE=48 npm run import:census       (Texas: Dallas–Fort Worth and the counties around it)
 import { connect, insertMany, setMeta } from './lib/pg-script.js';
 import { allCounties } from '../src/counties.js';
 import { INCOMES } from '../src/demand.js';
 
-const STATE = '53';
+const STATE = String(process.env.CENSUS_STATE ?? '53');
+// Texas: the 11-county DFW area plus its neighbors, so reach near the edges counts the people across the line.
+const DFW = ['113', '439', '085', '121', '139', '251', '257', '367', '397', '497', '231', '181', '097', '221', '143', '213', '349', '217', '035', '147', '379', '467'];
 const ACS_YEAR = Number(process.env.ACS_YEAR ?? 2024);
-const codes = process.argv.slice(2).length ? process.argv.slice(2) : allCounties().map((c) => c.fips.slice(2));
+const codes = process.argv.slice(2).length ? process.argv.slice(2) : STATE === '48' ? DFW : allCounties().filter((c) => c.fips.startsWith(STATE)).map((c) => c.fips.slice(2));
 const key = process.env.CENSUS_API_KEY;
 if (!key) console.log('No CENSUS_API_KEY in .env, so only shapes are imported. Get a free key at https://api.census.gov/data/key_signup.html and rerun.');
 
@@ -73,7 +76,8 @@ for (const COUNTY of codes) {
   console.log(`${COUNTY}: ${shapes.length} block groups, ${n} with ACS ${ACS_YEAR} data.`);
 }
 if (key) await withDb(async (client) => {
-  const { rows } = await client.query('SELECT count(*)::int AS n FROM block_groups WHERE acs_year IS NOT NULL');
-  await setMeta(client, 'acs', rows[0].n, `ACS ${ACS_YEAR} 5-year, block groups, Washington`);
+  const { rows } = await client.query('SELECT count(*)::int AS n, string_agg(DISTINCT left(geoid, 2), \',\') AS states FROM block_groups WHERE acs_year IS NOT NULL');
+  const names = { 53: 'Washington', 48: 'Texas (Dallas–Fort Worth)' };
+  await setMeta(client, 'acs', rows[0].n, `ACS ${ACS_YEAR} 5-year, block groups, ${rows[0].states.split(',').map((s) => names[s] ?? s).join(' and ')}`);
 });
 console.log(`Done: ${shapesN} shapes, ${matched} with demographics.`);

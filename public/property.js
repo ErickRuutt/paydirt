@@ -106,7 +106,7 @@ window.paydirtProperty = (() => {
         ${c.businesses?.length ? `<div class="biz" data-taper="5">${c.businesses.map((b) => `<div class="bizRow"><span><b>${esc(b.label)}</b> <span class="muted">${esc(b.kind ?? '')}</span></span><span class="pill ${b.status === 'closing' ? 'review' : b.status === 'anchor' ? 'fail' : ''}">${b.status === 'anchor' ? 'Anchor' : b.status === 'closing' ? 'Closing' : 'Open'}</span></div>`).join('')}</div>` : ''}
       </section>
       <section><h2>Zoning <span class="pill ${v[0]}">${v[1]}</span></h2>
-        <dl><dt>Zone</dt><dd>${esc(c.zoning || '—')}</dd></dl>
+        <dl><dt>Zone</dt><dd>${c.zoning_basis === 'state-law' ? 'None (outside city limits)' : `${esc(c.zoning || '—')}${c.zone_name && c.zone_name !== c.zoning ? ` · ${esc(c.zone_name)}` : ''}`}</dd></dl>
         <p class="small" data-taper="3">${esc(c.sports_note ?? '')}</p></section>
       <section><h2>Owner</h2>
         <div data-taper="2">${(c.signals ?? []).map((s) => `<span class="chip">${esc(s)}</span>`).join('') || '<span class="muted">No owner signals.</span>'}</div>
@@ -123,6 +123,12 @@ window.paydirtProperty = (() => {
 
   function renderOwnership(o) {
     const el = document.getElementById('pmOwn'); if (!el) return;
+    if (o?.deedOnly) { // Texas: owner of record and last deed date, no prices (a non-disclosure state)
+      el.className = '';
+      el.innerHTML = `${paydirtOutreach.ownerHtml(o.owner)}<dl><dt>Last deed</dt><dd>${o.lastTransfer ? `${esc(o.lastTransfer.date)} (${o.yearsSinceTransfer} yrs ago)` : 'None on record'}</dd>
+        <dt>Sale price</dt><dd class="muted">Texas doesn’t make sale prices public.</dd></dl>`;
+      return;
+    }
     if (!o?.available || !o.records) { el.textContent = 'No recorded sales for this parcel.'; return; }
     const lm = o.lastMarketSale;
     el.className = '';
