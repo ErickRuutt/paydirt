@@ -49,16 +49,23 @@ export function classifyBusiness(name, brand) {
   return { status: 'operating', label: brand || name };
 }
 
+// Public bodies whose names carry no public word ("Carrollton Farmers Branch" is the school district).
+const PUBLIC_NAMES = /^(CARROLLTON FARMERS BRANCH)$/;
+
+// A homeowners or property owners association: what it holds is common area (parks, ponds, entries), not for sale.
+export const isHoa = (name) => /\b(HOMEOWNERS?|HOME OWNERS|HOA|POA|OWNERS ASSN|OWNERS ASSOC(IATION)?|COMMUNITY ASSOC(IATION)?|RESIDENTIAL ASSOC(IATION)?|RESIDENTIAL COMMUNITY|MASTER ASSOC(IATION)?|PROPERTY OWNERS|MAINTENANCE ASSOC(IATION)?)\b/
+  .test(String(name ?? '').toUpperCase().replace(/[’']/g, ''));
+
 // Owner type from a buyer or taxpayer name in the sales records.
 export function ownerType(name) {
   const s = String(name ?? '').toUpperCase();
   if (!s.trim()) return null;
   // A company marker wins over a place word: "COUNTY ROAD 174 LLC" and "DESIGN DISTRICT LP" are private.
   const firm = /\b(L\s?L\s?C|LLC|L\s?P|LP|LTD|LLLP|INC|CORP|CORPORATION|COMPANY|CO|PARTNERS|PARTNERSHIP|GROUP|COOPERATIVE|CHURCH)\b/.test(s);
-  if (/^(U\s?S\s?A|UNITED STATES)\b/.test(s) || (!firm && /\b(CITY OF|COUNTY|STATE OF|SCHOOL DIST|PORT OF|UNITED STATES|DEPT OF|DISTRICT|TRIBES?|WSDOT|ISD|AUTHORITY|RAPID TRANSIT|MUNICIPAL|WATER BOARD|SCHOOL BOARD)\b/.test(s))) return 'government';
+  if (/^(U\s?S\s?A|UNITED STATES)\b/.test(s) || (!firm && /\b(CITY OF|COUNTY|STATE OF|SCHOOL DIST|PORT OF|UNITED STATES|DEPT OF|DISTRICT|TRIBES?|WSDOT|I\s?S\s?D|AUTHORITY|RAPID TRANSIT|MUNICIPAL|WATER BOARD|SCHOOL BOARD)\b/.test(s) || PUBLIC_NAMES.test(s))) return 'government';
   if (/\b(TRUST|TRUSTEE|ESTATE OF|LIVING TR|FAMILY TR|REVOCABLE)\b/.test(s)) return 'trust';
   if (/\b(INC|CORP|CORPORATION|COMPANY|STORES|CO\b|L\s?P\b|LP\b|REIT|HOLDINGS|PROPERTIES|PARTNERS|INVESTMENTS?|REALTY|REAL ESTATE|BANK)\b/.test(s)) return 'company';
   if (/\b(L\s?L\s?C|LLC)\b/.test(s)) return 'llc';
-  if (/\b(LTD|LLLP|PARTNERSHIP|DEVELOPMENT|DEVELOPERS|HOMES|BUILDERS|VENTURES|ENTERPRISES|GROUP|ASSOCIATES|MANAGEMENT|RESOURCES|COOPERATIVE|CHURCH|MINISTRIES)\b/.test(s)) return 'company';
+  if (/\b(LTD|LLLP|PARTNERSHIP|DEVELOPMENT|DEVELOPERS|HOMES|BUILDERS|VENTURES|ENTERPRISES|GROUP|ASSOCIATES|MANAGEMENT|RESOURCES|COOPERATIVE|CHURCH|MINISTRIES|UNIVERSITY|COLLEGE|ASSOCIATION|ASSOC|ASSN|FOUNDATION|SOCIETY|HOSPITAL|ACADEMY|INSTITUTE|SEMINARY|SCHOOLS?|HOA|POA)\b/.test(s)) return 'company';
   return 'individual';
 }

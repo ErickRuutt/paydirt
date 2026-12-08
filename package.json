@@ -11,6 +11,7 @@
     "import:sales": "node --env-file-if-exists=.env scripts/import-sales.js",
     "import:census": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/import-census.js",
     "zones:kinds": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/fill-zone-kinds.js",
+    "acres:fix": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/fix-tx-acres.js",
     "owners:fill": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/fill-owners.js",
     "demand:fill": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/fill-demand.js",
     "fetch:gis": "node scripts/fetch-gis-parcels.js",

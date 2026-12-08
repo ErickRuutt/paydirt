@@ -3,7 +3,7 @@
 // name and mailing address, so two John Smiths in different towns stay two owners. Confidential and blank owners get
 // no key: Texas hides some owners (peace officers, judges), and lumping them together would invent a landholder.
 import { all, one, pool } from './db.js';
-import { ownerType } from './tenants.js';
+import { ownerType, isHoa } from './tenants.js';
 import { countyOf } from './counties.js';
 
 const HIDDEN = /^(CONFIDENTIAL|UNKNOWN|OWNER UNKNOWN|NOT AVAILABLE|NONE|N\/A)\b/;
@@ -14,7 +14,7 @@ export function cleanName(name) {
   let s = String(name ?? '').toUpperCase().replace(/[’'.,]/g, '').replace(/&/g, ' & ').replace(/[^A-Z0-9&]+/g, ' ').trim();
   s = s.replace(/\b([A-Z])((?:\s[A-Z])+)\b/g, (m) => m.replace(/\s/g, ''));
   let prev;
-  do { prev = s; s = s.replace(TRAILING, '').trim(); } while (s !== prev);
+  do { prev = s; s = s.replace(TRAILING, '').replace(/^THE\s+|\s+THE$/, '').trim(); } while (s !== prev);
   return s.replace(/\s+/g, ' ');
 }
 
@@ -49,6 +49,8 @@ export async function fillOwners(fips) {
   // (water boards, transit agencies, "U S A").
   if (fips.startsWith('48')) {
     await pool.query(`UPDATE candidates SET excluded = 'public or tax-exempt owner' WHERE county_fips = $1 AND excluded IS NULL AND owner_type = 'government'`, [fips]);
+    const hoa = rows.filter((r) => isHoa(r.owner_name)).map((r) => r.pin);
+    if (hoa.length) await pool.query(`UPDATE candidates SET excluded = 'homeowners association common area' WHERE pin = ANY($1) AND excluded IS NULL`, [hoa]);
   }
   return { parcels: rows.length, keyed: out.filter((r) => r[1]).length };
 }

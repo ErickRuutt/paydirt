@@ -15,7 +15,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fetchAll, centroid, acresOf } from './counties.js';
 import { townsFor, townOf } from './towns.js';
-import { ownerType, CORPORATE_MAIL } from './tenants.js';
+import { ownerType, isHoa, CORPORATE_MAIL } from './tenants.js';
 
 export const TX_LAYERS = {
   tarrant: 'https://testmapitwest.fortworthtexas.gov/ags/rest/services/FWGISData/CAD_Parcels_View/MapServer/0',
@@ -75,13 +75,24 @@ const clean = (v) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim(); re
 const STATE_ABBR = { TEXAS: 'TX', CALIFORNIA: 'CA', OKLAHOMA: 'OK', FLORIDA: 'FL', ILLINOIS: 'IL', 'NEW YORK': 'NY', COLORADO: 'CO', ARIZONA: 'AZ', GEORGIA: 'GA', LOUISIANA: 'LA', ARKANSAS: 'AR', 'NEW MEXICO': 'NM' };
 const stateAbbr = (s) => { const t = clean(s)?.toUpperCase(); if (!t) return null; return t.length === 2 ? t : STATE_ABBR[t] ?? t; };
 
+// The appraisal roll's acreage, unless it's more than double the parcel's own shape. Collin gives every lot in some
+// subdivisions the whole tract's acreage (47 acres on a 0.1-acre lot), and Tarrant has impossible figures (615,000
+// acres on a 14-acre parcel). A shape bigger than the roll's figure is left alone: condos and shared tracts do that.
+export function trueAcres(listed, geometry) {
+  // ArcGIS shapes (a fresh load) have rings; stored shapes are GeoJSON.
+  const rings = geometry?.rings ?? (geometry?.type === 'Polygon' ? geometry.coordinates : geometry?.type === 'MultiPolygon' ? geometry.coordinates.flat() : null);
+  const shape = rings ? acresOf(rings) : null;
+  if (listed == null) return shape != null ? Math.round(shape * 1000) / 1000 : null;
+  return shape != null && listed > 2 * shape && listed - shape > 1 ? Math.round(shape * 1000) / 1000 : listed;
+}
+
 // One candidates row from a Texas parcel. Shapes are WGS84 rings.
 export function txRow(p, towns) {
   const [lng, lat] = centroid(p.geometry) ?? [null, null];
   const town = townOf(towns, lng, lat);
   const postal = town.postal ?? clean(p.situsCity)?.toUpperCase().replace(/\s*\(.*\)$/, '') ?? null;
   const code = stateCode(p.stateCode);
-  const land = num(p.land), impr = num(p.impr), ag = num(p.agValue), acres = num(p.acres);
+  const land = num(p.land), impr = num(p.impr), ag = num(p.agValue), acres = trueAcres(num(p.acres), p.geometry);
   const imprPerAcre = impr != null && acres ? impr / acres : null;
   const deed = parseDate(p.deedDate);
   const yearsHeld = deed ? Math.round(((Date.now() - deed.getTime()) / 3.15576e10) * 10) / 10 : null;
@@ -107,7 +118,8 @@ export function txRow(p, towns) {
   if (/^C/.test(code ?? '') || (imprPerAcre ?? 0) < 5000) tags.push('vacant-land');
 
   let excluded = null;
-  if (code === 'X' || /\bEX-X/i.test(p.exemptions ?? '') || (owner && PUBLIC_OWNER.test(owner))) excluded = 'public or tax-exempt owner';
+  if (code === 'X' || /\bEX-X/i.test(p.exemptions ?? '') || (owner && (PUBLIC_OWNER.test(owner) || ownerType(owner) === 'government'))) excluded = 'public or tax-exempt owner';
+  else if (owner && isHoa(owner)) excluded = 'homeowners association common area';
   else if (code === 'J') excluded = 'utility property';
   else if (!land && !impr && !num(p.market)) excluded = 'no assessed value (public land, roads or water)';
 

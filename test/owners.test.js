@@ -24,3 +24,15 @@ test('owner types: public bodies, partnerships, and company markers over place w
   assert.equal(ownerType('VICTORIA SENIOR HOMES LLC'), 'llc');
   assert.equal(ownerType('CHRISTINA & CURTIS HILGENDORF'), 'individual');
 });
+
+test('"The" is dropped, institutions are not people, spaced ISDs and named districts are public', () => {
+  assert.equal(ownerKey('UNIVERSITY OF DALLAS THE'), ownerKey('UNIVERSITY OF DALLAS'));
+  assert.equal(ownerType('UNIVERSITY OF DALLAS'), 'company');
+  for (const n of ['GARLAND I S D', 'CARROLLTON FARMERS BRANCH']) assert.equal(ownerType(n), 'government', n);
+});
+
+test('homeowners associations are recognized however they write it', async () => {
+  const { isHoa } = await import('../src/tenants.js');
+  for (const n of ['MIRA VISTA HOA INC', "VENTANA HOMEOWNER'S ASSOCIATION", 'TIMARRON OWNERS ASSN INC', 'VIRIDIAN RESIDENTIAL ASSOCIATION INC', 'SENDERA RANCH MASTER ASSOCIATION INC']) assert.ok(isHoa(n), n);
+  for (const n of ['RR TOWN CENTER ASSOCIATES LLC', 'SILVER SPUR RANCH LLC', 'TEXAS CONFERENCE ASSN OF SDA']) assert.ok(!isHoa(n), n);
+});

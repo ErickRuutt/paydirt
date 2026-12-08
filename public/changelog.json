@@ -1,6 +1,25 @@
 [
   {
     "date": "2026-12-07",
+    "title": "Truer acreage, and HOA land out of search",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Texas parcel acreage is checked against the parcel's own shape. Where the appraisal roll's figure is more than double the shape, Paydirt uses the shape instead. Parcels that turn out to be under 1 acre are taken out of search.",
+        "why": "Some rolls overstate acreage badly. Collin County gives every lot in some subdivisions the whole tract's acreage (47 acres on a 0.1-acre lot), and one Tarrant parcel was listed at 11,456 acres. That made small lots look like big sites and inflated owners' totals."
+      },
+      {
+        "what": "Land owned by homeowners and property owners associations is taken out of search, the way public land is.",
+        "why": "It's common area (parks, ponds, entries) that the neighborhood holds, not land anyone can buy. It was also topping the landholder lists, such as an Arlington association showing as the area's biggest owner."
+      },
+      {
+        "what": "Owner names match more reliably. A leading or trailing \"The\" is ignored, so \"University of Dallas The\" and \"University of Dallas\" are one owner. Universities, associations, foundations, hospitals and schools count as organizations instead of people. School districts written as \"I S D\", and Carrollton-Farmers Branch ISD (which the roll names without \"ISD\"), count as public and leave search.",
+        "why": "The landholder list for Arlington and Irving showed the same university twice, listed as a person, and a school district listed as a private owner."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-07",
     "title": "Who owns the land: owner roll-ups",
     "status": "live",
     "changes": [

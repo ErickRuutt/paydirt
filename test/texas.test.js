@@ -48,3 +48,13 @@ test('public owners and exempt parcels are excluded', () => {
   assert.equal(txRow({ ...base, owner: 'PONDER ISD' }, noTowns).excluded, 'public or tax-exempt owner');
   assert.equal(txRow({ ...base, owner: 'LONE STAR LAND LLC' }, noTowns).excluded, null);
 });
+
+test('acreage: the shape wins when the roll more than doubles it', async () => {
+  const { trueAcres } = await import('../src/texas.js');
+  const shape = trueAcres(null, square); // the test square, about 255 acres
+  assert.ok(shape > 200 && shape < 300);
+  assert.equal(trueAcres(615589.92, square), shape); // impossible figure
+  assert.equal(trueAcres(300, square), 300); // close enough: keep the roll
+  assert.equal(trueAcres(100, square), 100); // shape bigger: keep the roll
+  assert.equal(trueAcres(615589.92, { type: 'Polygon', coordinates: square.rings }), shape); // stored GeoJSON
+});
