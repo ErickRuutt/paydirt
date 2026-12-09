@@ -68,14 +68,15 @@ function statewide(fips) {
     sources: { parcels: { label: 'Washington statewide parcels (2026)', url: 'https://geo.wa.gov/' }, assessor: { label: `${name} County Assessor`, url: null } } };
 }
 
-// ---------- Texas: the four core Dallas–Fort Worth counties (src/texas.js) ----------
-// Each appraisal district publishes owner, values, state property-type code and last deed date. They load from
-// scripts/load-county.js (Dallas needs DCAD's 207 MB roll file), so they're script-loaded: free to every account.
+// ---------- Texas: Dallas–Fort Worth counties (src/texas.js) ----------
+// Each appraisal district publishes owner, values and last deed date (the four core counties also give the state
+// property-type code and ag value). They load from scripts/load-county.js (Dallas needs DCAD's 207 MB roll file),
+// so they're script-loaded: free to every account.
 function texas(fips) {
   const t = TX_COUNTIES[fips];
   if (!t) return null;
   return { fips: String(fips), name: t.name, state: 'TX', layer: t.layer, loadedByScript: true, scriptLoad: (min) => loadTexas(String(fips), min), townsFromCensus: true,
-    includes: 'owner name and mailing address, appraised values, state property-type code, ag valuation and last deed date',
+    includes: t.includes ?? 'owner name and mailing address, appraised values, state property-type code, ag valuation and last deed date',
     layers: { parcels: YES, owners: YES, sales: { state: 'partial', note: 'Last deed date only. Texas doesn\u2019t disclose sale prices.' },
       zoning: { state: 'partial', note: 'Outside city limits there is no zoning (Texas counties can\u2019t zone). Inside cities, the city\u2019s rules haven\u2019t been read yet.' },
       environment: PER_SITE },
@@ -83,12 +84,12 @@ function texas(fips) {
 }
 
 export const countyOf = (fips) => COUNTIES[fips] ?? statewide(fips) ?? texas(fips);
-// Every county Paydirt can name today (Washington's 39 and four in Texas), in alphabetical order.
+// Every county Paydirt can name today (Washington's 39 and the Texas ones), in alphabetical order.
 export const allCounties = () => [...Object.entries(WA_NAMES).map(([code, name]) => ({ fips: `53${code}`, name: `${name} County`, state: 'WA' })),
   ...Object.entries(TX_COUNTIES).map(([fips, t]) => ({ fips, name: t.name, state: 'TX' }))].sort((x, y) => x.name.localeCompare(y.name) || x.state.localeCompare(y.state));
 // Can Paydirt load (or has it loaded) this county without anyone building anything?
 export const isLoadable = (fips) => { const c = countyOf(fips); return Boolean(c?.load || c?.loadedByScript); };
-// "Pierce County, WA" → '53053'; "Denton County, TX" → '48121' (the four Texas counties with a source).
+// "Pierce County, WA" → '53053'; "Denton County, TX" → '48121' (the Texas counties with a source).
 export function fipsForCounty(text) {
   const tx = String(text ?? '').match(/([A-Za-z .'-]+?) County,\s*(TX|Texas)\b/i);
   if (tx) return Object.entries(TX_COUNTIES).find(([, t]) => t.name.toLowerCase() === `${tx[1].trim().toLowerCase()} county`)?.[0] ?? null;
@@ -120,7 +121,7 @@ export async function countParcels(fips, minAcres) {
 export async function fetchAll(layer, params) {
   const feats = [];
   for (let offset = 0; ;) {
-    const j = await arcgis(layer, { ...params, orderByFields: 'OBJECTID', resultOffset: String(offset), resultRecordCount: '2000',
+    const j = await arcgis(layer, { orderByFields: 'OBJECTID', ...params, resultOffset: String(offset), resultRecordCount: '2000',
       outSR: '4326', maxAllowableOffset: '0.00005', geometryPrecision: '6', returnGeometry: 'true' });
     feats.push(...j.features);
     offset += j.features.length;

@@ -1,12 +1,12 @@
 // Correct Texas acreage already loaded: where the roll's acreage is more than double the parcel's shape, use the shape
 // (src/texas.js trueAcres; new loads do this themselves). A parcel that turns out under 1 acre is excluded, not
-// deleted, so anything saved on it stays. node scripts/fix-tx-acres.js [fips ...] (default: the four Texas counties).
+// deleted, so anything saved on it stays. node scripts/fix-tx-acres.js [fips ...] (default: every Texas county).
 import { all, pool } from '../src/db.js';
-import { trueAcres } from '../src/texas.js';
+import { trueAcres, TX_COUNTIES } from '../src/texas.js';
 import '../src/counties.js';
 
 console.log(`Database: ${new URL(process.env.DATABASE_URL).host}`);
-const list = process.argv.slice(2).length ? process.argv.slice(2) : ['48085', '48113', '48121', '48439'];
+const list = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(TX_COUNTIES);
 for (const f of list) {
   const rows = await all('SELECT pin, acres, geometry_json FROM candidates WHERE county_fips = ? AND geometry_json IS NOT NULL', [f]);
   const fixes = [];

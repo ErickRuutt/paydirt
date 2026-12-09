@@ -1,4 +1,4 @@
-// Texas counties: Dallas–Fort Worth's four core counties, from each appraisal district's (CAD's) own parcel data.
+// Texas counties: Dallas–Fort Worth and the ring of counties around it, from each appraisal district's (CAD's) own parcel data.
 //
 // What Texas gives that Washington doesn't: the owner's name and mailing address are public, and every CAD uses
 // the state's property-type codes (C1 vacant lot, D1 farm or ranch land on ag valuation, F1 commercial, X exempt).
@@ -11,6 +11,10 @@
 //   Collin  – the City of Allen's copy of the Collin CAD parcels (certified values, deed dates).
 //   Dallas  – shapes from the City of Dallas copy of DCAD parcels (2019 shapes), joined to DCAD's 2026 roll file
 //             (owner, values, deed date, zoning). The roll is a 207 MB download, so Dallas loads only from a script.
+// The ring around them (added Dec 8, 2026) gives owner, mailing address, values and deed date, but no state
+// property-type code, ag value or exemptions:
+//   Parker, Kaufman, Hunt, Hood – each CAD's own layer, hosted by its software vendor (BIS Consultants).
+//   Ellis, Rockwall – the county's copy of the CAD roll. Grayson – the CAD's own layer.
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fetchAll, centroid, acresOf } from './counties.js';
@@ -22,6 +26,13 @@ export const TX_LAYERS = {
   denton: 'https://gis.dentoncounty.gov/arcgis/rest/services/Parcels_FC/MapServer/0',
   collin: 'https://gismaps.cityofallen.org/arcgis/rest/services/ReferenceData/Collin_County_Appraisal_District_Parcels/FeatureServer/1',
   dallas: 'https://services2.arcgis.com/rwnOSbfKSwyTBcwN/ArcGIS/rest/services/DallasTaxParcels/FeatureServer/0',
+  parker: 'https://services.arcgis.com/79g1H99xInKSRRK3/arcgis/rest/services/ParkerCADWebService/FeatureServer/0',
+  kaufman: 'https://services9.arcgis.com/26s7bQ5Q51Gt4J2Q/arcgis/rest/services/KaufmanCADWebService/FeatureServer/0',
+  hunt: 'https://services3.arcgis.com/GIIiqmeq0npieHV9/arcgis/rest/services/HuntCADWebService/FeatureServer/0',
+  hood: 'https://services.arcgis.com/n4964dyKb7h58xBo/arcgis/rest/services/HoodCADWebService/FeatureServer/0',
+  ellis: 'https://services7.arcgis.com/URKkSE6MsjA926qB/ArcGIS/rest/services/Ellis_County_Parcel_Ownership/FeatureServer/0',
+  rockwall: 'https://services9.arcgis.com/9RjmpzvuPPeYSNdf/arcgis/rest/services/CAD_Data_to_Address_Lookup/FeatureServer/0',
+  grayson: 'https://services1.arcgis.com/EVxyUkKpll765a5X/arcgis/rest/services/Grayson_Appraisal_Parcel_Map_WFL1/FeatureServer/13',
 };
 const SQFT_PER_ACRE = 43560;
 
@@ -48,7 +59,10 @@ export function stateCode(raw) {
 }
 const useText = (code, raw) => STATE_USE[code] ?? (raw ? String(raw).trim() : null);
 
-const PUBLIC_OWNER = /\b(CITY OF|TOWN OF|VILLAGE OF|COUNTY OF|STATE OF TEXAS|UNITED STATES|USA|INDEPENDENT SCHOOL|ISD|SCHOOL DIST(RICT)?|COLLEGE DIST(RICT)?|COMMUNITY COLLEGE|RIVER AUTHORITY|TRANSIT AUTHORITY|HOUSING AUTHORITY|MUNICIPAL UTILITY|WATER DIST(RICT)?|FRESH WATER|DRAINAGE DIST|TEXAS DEPARTMENT|TXDOT|DEPT OF|DEPARTMENT OF|DFW AIRPORT|DALLAS COUNTY|TARRANT COUNTY|COLLIN COUNTY|DENTON COUNTY)\b/i;
+const PUBLIC_OWNER = /\b(CITY OF|TOWN OF|VILLAGE OF|COUNTY OF|STATE OF TEXAS|UNITED STATES|USA|INDEPENDENT SCHOOL|ISD|SCHOOL DIST(RICT)?|COLLEGE DIST(RICT)?|COMMUNITY COLLEGE|RIVER AUTHORITY|TRANSIT AUTHORITY|HOUSING AUTHORITY|MUNICIPAL UTILITY|WATER DIST(RICT)?|FRESH WATER|DRAINAGE DIST|TEXAS DEPARTMENT|TXDOT|DEPT OF|DEPARTMENT OF|DFW AIRPORT|WATER CONTROL|PARKS (&|AND) WILDLIFE|RESERVOIR|CEDAR CREEK LAKE|DALLAS COUNTY|TARRANT COUNTY|COLLIN COUNTY|DENTON COUNTY)\b/i;
+
+// Counties whose roll has no state property-type code: utility land is read from the owner's name instead.
+const UTILITY_OWNER = /\b(ONCOR|ATMOS ENERGY|TXU|ELECTRIC COOP(ERATIVE)?|ELECTRIC DELIVERY|POWER COOP|POWER COMPANY|LUMINANT|VISTRA|TRANSMISSION|PIPELINE|GAS PIPE ?LINE|WATER SUPPLY CORP(ORATION)?|SPECIAL UTILITY|RAILROAD|RAILWAY|BNSF|UNION PACIFIC|SOUTHWESTERN BELL|AT&T)\b/i;
 
 // Dates come as 20140804, epoch milliseconds, "2009-01-06", "8-28-2025" or "08/18/2025". Placeholders (1900, 1970-01-01) mean unknown.
 export function parseDate(v) {
@@ -92,7 +106,8 @@ export function txRow(p, towns) {
   const town = townOf(towns, lng, lat);
   const postal = town.postal ?? clean(p.situsCity)?.toUpperCase().replace(/\s*\(.*\)$/, '') ?? null;
   const code = stateCode(p.stateCode);
-  const land = num(p.land), impr = num(p.impr), ag = num(p.agValue), acres = trueAcres(num(p.acres), p.geometry);
+  const withheld = p.valuesWithheld === true;
+  const land = withheld ? null : num(p.land), impr = withheld ? null : num(p.impr), ag = num(p.agValue), acres = trueAcres(num(p.acres), p.geometry);
   const imprPerAcre = impr != null && acres ? impr / acres : null;
   const deed = parseDate(p.deedDate);
   const yearsHeld = deed ? Math.round(((Date.now() - deed.getTime()) / 3.15576e10) * 10) / 10 : null;
@@ -115,13 +130,13 @@ export function txRow(p, towns) {
   if (onAg) signals.push('on agricultural valuation (a rollback tax is due if the use changes)');
 
   const tags = [];
-  if (/^C/.test(code ?? '') || (imprPerAcre ?? 0) < 5000) tags.push('vacant-land');
+  if (/^C/.test(code ?? '') || (!p.valuesWithheld && (imprPerAcre ?? 0) < 5000)) tags.push('vacant-land');
 
   let excluded = null;
   if (code === 'X' || /\bEX-X/i.test(p.exemptions ?? '') || (owner && (PUBLIC_OWNER.test(owner) || ownerType(owner) === 'government'))) excluded = 'public or tax-exempt owner';
   else if (owner && isHoa(owner)) excluded = 'homeowners association common area';
-  else if (code === 'J') excluded = 'utility property';
-  else if (!land && !impr && !num(p.market)) excluded = 'no assessed value (public land, roads or water)';
+  else if (code === 'J' || (!code && owner && UTILITY_OWNER.test(owner))) excluded = 'utility property';
+  else if (!p.valuesWithheld && !land && !impr && !num(p.market)) excluded = 'no assessed value (public land, roads or water)';
 
   // Outside city limits there is no zoning; inside, the city's zoning hasn't been read (the CAD's zoning name, if any, is kept).
   const unincorporated = !town.city;
@@ -144,8 +159,8 @@ export function txRow(p, towns) {
 const titleCase = (s) => String(s ?? '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
 // Every source pages 2,000 at a time and reprojects to WGS84 on the server (fetchAll).
-async function loadFromLayer({ fips, county, layer, where, outFields, map }, minAcres) {
-  const [feats, towns] = await Promise.all([fetchAll(layer, { where: where(minAcres), outFields }), townsFor('48')]);
+async function loadFromLayer({ fips, county, layer, where, outFields, map, orderBy }, minAcres) {
+  const [feats, towns] = await Promise.all([fetchAll(layer, { where: where(minAcres), outFields, ...(orderBy ? { orderByFields: orderBy } : {}) }), townsFor('48')]);
   const rows = [], seen = new Set();
   for (const f of feats) {
     if (!f.geometry?.rings?.length) continue;
@@ -156,6 +171,31 @@ async function loadFromLayer({ fips, county, layer, where, outFields, map }, min
   }
   return { rows, county };
 }
+
+const street = (...parts) => parts.map(clean).filter(Boolean).join(' ');
+
+// BIS Consultants' CAD layers (Parker, Kaufman, Hunt, Hood). A confidential owner comes through with no name. The
+// land value leaves out ag market value, so land at $0 under a market value above the buildings is ag land: its
+// land value is the market value less the buildings.
+const BIS_FIELDS = 'ObjectID_1,prop_id,file_as_name,legal_acreage,situs_num,situs_street_prefx,situs_street,situs_street_sufix,situs_city,situs_zip,land_val,imprv_val,market,addr_line1,addr_line2,addr_city,addr_state,Deed_Date';
+export function bisParcel(a) {
+  const land = num(a.land_val), impr = num(a.imprv_val), market = num(a.market);
+  const agLand = !land && market != null && market - (impr ?? 0) > 0;
+  return { id: a.prop_id, situs: street(a.situs_num, a.situs_street_prefx, a.situs_street, a.situs_street_sufix), situsCity: a.situs_city, zip: a.situs_zip,
+    acres: a.legal_acreage, land: agLand ? market - (impr ?? 0) : land, impr, market, deedDate: a.Deed_Date, owner: a.file_as_name,
+    mailAddress: clean(a.addr_line2) ?? clean(a.addr_line1), mailCity: a.addr_city, mailState: a.addr_state, agFlag: agLand };
+}
+const bis = (name, layer, label, url) => ({ name, layer, where: (min) => `legal_acreage >= ${Number(min)}`, outFields: BIS_FIELDS, orderBy: 'ObjectID_1',
+  map: bisParcel, includes: NO_CODES, source: { label, url } });
+// Hunt's public layer withholds values (every parcel shows $0), so its values are left blank, not zero.
+const noValues = (p) => ({ ...p, land: null, impr: null, market: null, agFlag: false, valuesWithheld: true });
+
+// The county copies of the CAD roll in Ellis and Rockwall share one layout.
+const ROLL_FIELDS = 'FID,pid,fileasname,legalacre,streetnum,streetpre,streetnam,streetsuf,streetcity,streetzip,ownerland,ownerimpro,ownermarke,owneraddr,ownersuite,ownercity,ownerstate,deeddt';
+export const rollParcel = (a) => ({ id: a.pid, situs: street(a.streetnum, a.streetpre, a.streetnam, a.streetsuf), situsCity: a.streetcity, zip: a.streetzip,
+  acres: a.legalacre, land: a.ownerland, impr: a.ownerimpro, market: a.ownermarke, deedDate: a.deeddt, owner: a.fileasname,
+  mailAddress: street(a.owneraddr, a.ownersuite) || null, mailCity: a.ownercity, mailState: a.ownerstate });
+const NO_CODES = 'owner name and mailing address, appraised values and last deed date (this roll has no state property-type code)';
 
 export const TX_COUNTIES = {
   48439: {
@@ -195,12 +235,36 @@ export const TX_COUNTIES = {
     name: 'Dallas County', layer: TX_LAYERS.dallas, where: (min) => `AREA_FEET >= ${Math.floor(Number(min) * SQFT_PER_ACRE * 0.98)}`,
     source: { label: 'Dallas Central Appraisal District 2026 roll, with City of Dallas parcel shapes', url: 'https://www.dallascad.org/DataProducts.aspx' },
   },
+  48367: bis('Parker County', TX_LAYERS.parker, 'Parker County Appraisal District, via BIS Consultants', 'https://comptroller.texas.gov/taxes/property-tax/county-directory/parker.php'),
+  48257: bis('Kaufman County', TX_LAYERS.kaufman, 'Kaufman Central Appraisal District, via BIS Consultants', 'https://kaufman-cad.org/'),
+  48231: { ...bis('Hunt County', TX_LAYERS.hunt, 'Hunt County Appraisal District, via BIS Consultants', 'https://comptroller.texas.gov/taxes/property-tax/county-directory/hunt.php'),
+    map: (a) => noValues(bisParcel(a)), includes: 'owner name and mailing address and last deed date (Hunt’s public layer withholds appraised values, and has no state property-type code)' },
+  48221: bis('Hood County', TX_LAYERS.hood, 'Hood County Appraisal District, via BIS Consultants', 'https://comptroller.texas.gov/taxes/property-tax/county-directory/hood.php'),
+  48139: {
+    name: 'Ellis County', layer: TX_LAYERS.ellis, where: (min) => `legalacre >= ${Number(min)}`, outFields: ROLL_FIELDS, orderBy: 'FID', map: rollParcel, includes: NO_CODES,
+    source: { label: 'Ellis County Appraisal District roll, via Ellis County GIS', url: 'https://elliscountytx.gov/1090/Parcel-Data' },
+  },
+  48397: {
+    name: 'Rockwall County', layer: TX_LAYERS.rockwall, where: (min) => `legalacre >= ${Number(min)}`, outFields: ROLL_FIELDS, orderBy: 'FID', map: rollParcel, includes: NO_CODES,
+    source: { label: 'Rockwall Central Appraisal District roll, via Rockwall County GIS', url: 'https://comptroller.texas.gov/taxes/property-tax/county-directory/rockwall.php' },
+  },
+  48181: {
+    name: 'Grayson County', layer: TX_LAYERS.grayson, where: (min) => `LegalAcreage >= ${Number(min)}`, orderBy: 'ObjectID_1', includes: NO_CODES,
+    outFields: 'ObjectID_1,PropertyId,OwnerName,IsConfidential,IsWebSuppressed,LegalAcreage,SitusNumber,SitusStreetPrefix,SitusStreet,SitusStreetSufix,SitusCity,SitusZip,LandValue,ImprovementValue,MarketValue,AddressLine1,AddressLine2,AddressCity,AddressState,DeedDate',
+    map: (a) => { const hidden = Number(a.IsConfidential) === 1 || Number(a.IsWebSuppressed) === 1;
+      return { id: a.PropertyId, situs: street(a.SitusNumber, a.SitusStreetPrefix, a.SitusStreet, a.SitusStreetSufix), situsCity: a.SitusCity, zip: a.SitusZip,
+        acres: a.LegalAcreage, land: a.LandValue, impr: a.ImprovementValue, market: a.MarketValue, deedDate: a.DeedDate,
+        // An owner who asked for confidentiality stays unnamed.
+        owner: hidden ? null : a.OwnerName, mailAddress: hidden ? null : clean(a.AddressLine2) ?? clean(a.AddressLine1),
+        mailCity: hidden ? null : a.AddressCity, mailState: hidden ? null : a.AddressState }; },
+    source: { label: 'Grayson Central Appraisal District', url: 'https://graysonappraisal.org/maps-and-viewer-downloads' },
+  },
 };
 
 export async function loadTexas(fips, minAcres) {
   const c = TX_COUNTIES[fips];
   if (String(fips) === '48113') return loadDallas(minAcres);
-  const { rows } = await loadFromLayer({ fips, county: c.name, layer: c.layer, where: c.where, outFields: c.outFields, map: c.map }, minAcres);
+  const { rows } = await loadFromLayer({ fips, county: c.name, layer: c.layer, where: c.where, outFields: c.outFields, map: c.map, orderBy: c.orderBy }, minAcres);
   return { rows: rows.filter((r) => r.acres >= minAcres), source: `tx_cad_${fips}`, sourceLabel: `${c.source.label}, ${minAcres}+ acres` };
 }
 
