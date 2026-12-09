@@ -9,7 +9,7 @@
         "why": "Searches around Dallas–Fort Worth stopped at the four core county lines, while much of the open land is in the counties just beyond them. Each of these appraisal districts publishes its data for free, through its own map service or its county's. Johnson and Wise aren't included yet: Johnson's data is a download that needs a separate load, and Wise's map service isn't open to the public."
       },
       {
-        "what": "These counties' rolls don't carry the state property-type code, ag value or exemptions. Public, utility and homeowners association land is recognised from the owner's name instead, and ag land from a $0 land value under a market value (Parker, Kaufman and Hood). Hunt's public data withholds appraised values, so Hunt parcels show owner, acres and deed date with values left blank.",
+        "what": "These counties' rolls don't carry the state property-type code, ag value or exemptions. Public, utility and homeowners association land is recognised from the owner's name instead, and ag land from a $0 land value under a market value (Parker and Hood only; Kaufman, Ellis, Rockwall and Grayson show no ag signal). Hunt's public data withholds appraised values, so Hunt parcels show owner, acres and deed date with values left blank.",
         "why": "The four core counties use the property-type code to set aside public, utility and exempt land. Without it, the owner's name is the best signal the roll gives, so some exempt land may still show until it's spotted."
       }
     ]
