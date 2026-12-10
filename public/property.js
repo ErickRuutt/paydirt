@@ -124,10 +124,10 @@ window.paydirtProperty = (() => {
 
   function renderOwnership(o) {
     const el = document.getElementById('pmOwn'); if (!el) return;
-    if (o?.deedOnly) { // Texas: owner of record and last deed date, no prices (a non-disclosure state)
+    if (o?.deedOnly) { // Texas and North Carolina: owner of record and last deed date, no sale price
       el.className = '';
       el.innerHTML = `${paydirtOutreach.ownerHtml(o.owner)}<dl><dt>Last deed</dt><dd>${o.lastTransfer ? `${esc(o.lastTransfer.date)} (${o.yearsSinceTransfer} yrs ago)` : 'None on record'}</dd>
-        <dt>Sale price</dt><dd class="muted">Texas doesn’t make sale prices public.</dd></dl>`;
+        <dt>Sale price</dt><dd class="muted">${o.state === 'TX' ? 'Texas doesn’t make sale prices public.' : 'Not loaded yet.'}</dd></dl>`;
       return;
     }
     if (!o?.available || !o.records) { el.textContent = 'No recorded sales for this parcel.'; return; }

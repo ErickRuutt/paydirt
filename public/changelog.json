@@ -1,5 +1,32 @@
 [
   {
+    "date": "2026-12-09",
+    "title": "Wake County, North Carolina",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Wake County (Raleigh) is loaded: every parcel of 1 acre or more, with owner name and mailing address, assessed values, last deed date and the county's land class. It's free to every account, like the Texas counties.",
+        "why": "It's Paydirt's first county outside Washington and Texas, and one of the fastest-growing in the country. Wake publishes its whole parcel roll on a free county map service that's refreshed daily, so nothing has to be bought."
+      },
+      {
+        "what": "Wake's own land class takes HOA, exempt and state-assessed (utility and railroad) land out of search, and marks farm and forest land. Owner names aren't needed to guess any of it.",
+        "why": "The roll labels these classes directly, which is more reliable than the name matching the Texas ring counties need. Builders' common-area parcels, for example, are billed to the homeowners association even while a builder still owns them."
+      },
+      {
+        "what": "Each Wake parcel carries the zone code from the zoning map of whoever plans that land: Wake County, Raleigh or one of 12 towns. Where the map names the zone (Raleigh, Cary, Knightdale, Wake Forest, and the county's plainer codes), its general kind is shown too. What each zone allows hasn't been read yet.",
+        "why": "North Carolina towns zone land outside their limits (their extraterritorial jurisdiction), so the town a parcel sits in isn't always the one whose zoning applies. The county's parcel data names the right jurisdiction, so Paydirt reads that jurisdiction's map."
+      },
+      {
+        "what": "Nearby households for Wake come from the Census for Wake and the eight counties around it.",
+        "why": "A site's reach crosses county lines. Without the neighbours, sites near Durham, Johnston or Franklin would undercount the people within driving distance."
+      },
+      {
+        "what": "Loading a large county no longer stalls at the step that links new parcels to their permanent property IDs.",
+        "why": "For Parker County (59,000 parcels) the database chose a slow way to match the two lists, ran for many minutes and lost its connection, so the load failed three times. Each load now tells the database to use the fast way, which finishes in seconds."
+      }
+    ]
+  },
+  {
     "date": "2026-12-08",
     "title": "Seven more Texas counties around Dallas–Fort Worth",
     "status": "live",

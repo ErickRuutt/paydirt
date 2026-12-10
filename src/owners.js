@@ -45,9 +45,9 @@ export async function fillOwners(fips) {
       WHERE c.pin = v.pin AND (c.owner_key IS DISTINCT FROM v.k OR c.owner_type IS DISTINCT FROM v.t)`,
     [b.map((r) => r[0]), b.map((r) => r[1]), b.map((r) => r[2])]);
   }
-  // Texas: a public owner's land isn't for sale. The loader catches most by name; owner types catch the rest
-  // (water boards, transit agencies, "U S A").
-  if (fips.startsWith('48')) {
+  // Texas and North Carolina: a public owner's land isn't for sale. The loader catches most (by name in Texas,
+  // by land class in Wake); owner types catch the rest (water boards, transit agencies, "U S A").
+  if (fips.startsWith('48') || fips.startsWith('37')) {
     await pool.query(`UPDATE candidates SET excluded = 'public or tax-exempt owner' WHERE county_fips = $1 AND excluded IS NULL AND owner_type = 'government'`, [fips]);
     const hoa = rows.filter((r) => isHoa(r.owner_name)).map((r) => r.pin);
     if (hoa.length) await pool.query(`UPDATE candidates SET excluded = 'homeowners association common area' WHERE pin = ANY($1) AND excluded IS NULL`, [hoa]);

@@ -1,6 +1,7 @@
 import { ownerType, CORPORATE_MAIL } from './tenants.js';
 import { townsFor, townOf } from './towns.js';
 import { TX_COUNTIES, loadTexas } from './texas.js';
+import { NC_COUNTIES, loadCarolina } from './carolina.js';
 
 // Counties Paydirt can load, keyed by FIPS. Each one names its free public parcel layer (an ArcGIS
 // MapServer/FeatureServer layer), the field that holds acres, and — when an adapter exists — how to turn
@@ -83,16 +84,33 @@ function texas(fips) {
     where: t.where, sources: { parcels: { label: t.source.label, url: t.layer }, assessor: { label: t.source.label.split(',')[0], url: t.source.url } } };
 }
 
-export const countyOf = (fips) => COUNTIES[fips] ?? statewide(fips) ?? texas(fips);
-// Every county Paydirt can name today (Washington's 39 and the Texas ones), in alphabetical order.
+// ---------- North Carolina: Wake County (src/carolina.js) ----------
+// The county's own parcel layer, with land class, exemptions and the planning jurisdiction whose zoning applies.
+// Loaded from scripts/load-county.js, so free to every account.
+function carolina(fips) {
+  const n = NC_COUNTIES[fips];
+  if (!n) return null;
+  return { fips: String(fips), name: n.name, state: 'NC', layer: n.layer, loadedByScript: true, scriptLoad: (min) => loadCarolina(String(fips), min), townsFromCensus: true,
+    includes: 'owner name and mailing address, assessed values, land class (vacant, farm, forest, HOA, exempt), last deed date and zoning',
+    layers: { parcels: YES, owners: YES, sales: { state: 'partial', note: 'Last deed date only for now.' },
+      zoning: { state: 'partial', note: 'Zone codes from the county\u2019s and each town\u2019s zoning map. What each zone allows hasn\u2019t been read yet.' },
+      environment: PER_SITE },
+    where: n.where, sources: { parcels: { label: n.source.label, url: n.layer }, assessor: { label: 'Wake County Tax Administration', url: n.source.url } } };
+}
+
+export const countyOf = (fips) => COUNTIES[fips] ?? statewide(fips) ?? texas(fips) ?? carolina(fips);
+// Every county Paydirt can name today (Washington's 39, the Texas ones and Wake), in alphabetical order.
 export const allCounties = () => [...Object.entries(WA_NAMES).map(([code, name]) => ({ fips: `53${code}`, name: `${name} County`, state: 'WA' })),
-  ...Object.entries(TX_COUNTIES).map(([fips, t]) => ({ fips, name: t.name, state: 'TX' }))].sort((x, y) => x.name.localeCompare(y.name) || x.state.localeCompare(y.state));
+  ...Object.entries(TX_COUNTIES).map(([fips, t]) => ({ fips, name: t.name, state: 'TX' })),
+  ...Object.entries(NC_COUNTIES).map(([fips, n]) => ({ fips, name: n.name, state: 'NC' }))].sort((x, y) => x.name.localeCompare(y.name) || x.state.localeCompare(y.state));
 // Can Paydirt load (or has it loaded) this county without anyone building anything?
 export const isLoadable = (fips) => { const c = countyOf(fips); return Boolean(c?.load || c?.loadedByScript); };
-// "Pierce County, WA" → '53053'; "Denton County, TX" → '48121' (the Texas counties with a source).
+// "Pierce County, WA" → '53053'; "Denton County, TX" → '48121'; "Wake County, NC" → '37183' (counties with a source).
 export function fipsForCounty(text) {
   const tx = String(text ?? '').match(/([A-Za-z .'-]+?) County,\s*(TX|Texas)\b/i);
   if (tx) return Object.entries(TX_COUNTIES).find(([, t]) => t.name.toLowerCase() === `${tx[1].trim().toLowerCase()} county`)?.[0] ?? null;
+  const nc = String(text ?? '').match(/([A-Za-z .'-]+?) County,\s*(NC|North Carolina)\b/i);
+  if (nc) return Object.entries(NC_COUNTIES).find(([, n]) => n.name.toLowerCase() === `${nc[1].trim().toLowerCase()} county`)?.[0] ?? null;
   const m = String(text ?? '').match(/([A-Za-z .'-]+?) County,\s*WA\b/i);
   if (!m) return null;
   const code = Object.entries(WA_NAMES).find(([, n]) => n.toLowerCase() === m[1].trim().toLowerCase())?.[0];

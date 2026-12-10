@@ -159,6 +159,10 @@ export async function loadCounty(fips, minAcres) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // For a large county the planner picks nested loops for the property-ID steps, which ran for many minutes
+    // until the connection dropped (Parker, 59,000 parcels). Hash joins finish in seconds. This load's
+    // transaction only.
+    await client.query('SET LOCAL enable_nestloop = off');
     await client.query('DELETE FROM candidates WHERE county_fips = $1 AND acres >= $2', [fips, minAcres]);
     await insertMany(client, 'candidates', COLS, rows.map((r) => COLS.map((k) => (k === 'county_fips' ? fips : r[k] ?? null))), { onConflict: 'ON CONFLICT (pin) DO NOTHING' });
     await syncProperties(client, { source, countyFips: fips, sourceIds: rows.map((r) => r.pin) });

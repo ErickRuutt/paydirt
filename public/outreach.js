@@ -95,7 +95,8 @@ window.paydirtOutreach = (() => {
   // filing: the state's search is closed to automated lookups, so the person goes there with the name copied.
   const OWNER_KIND = { individual: 'Individual', trust: 'Family trust or estate', llc: 'LLC', company: 'Company', government: 'Government' };
   const LOOKUPS = { WA: [['Secretary of State business search', 'https://ccfs.sos.wa.gov/#/BusinessSearch'], ['Department of Revenue business lookup', 'https://secure.dor.wa.gov/gteunauth/_/']],
-    TX: [['Comptroller taxable entity search', 'https://comptroller.texas.gov/taxes/franchise/account-status/search']] };
+    TX: [['Comptroller taxable entity search', 'https://comptroller.texas.gov/taxes/franchise/account-status/search']],
+    NC: [['Secretary of State business search', 'https://www.sosnc.gov/online_services/search/by_title/search_Business_Registration']] };
   function ownerHtml(owner) {
     if (!owner?.name) return '';
     const company = owner.type === 'llc' || owner.type === 'company';

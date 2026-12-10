@@ -277,21 +277,22 @@ app.get('/api/candidates/:pin/profile', wrap(async (req, res) => {
   if (!c) throw httpError(404, 'Candidate not found.');
   // Everything else this parcel's owner holds; a failure here never hides the rest of the profile.
   const holdings = (c.owner_key ? openCounties(req.user?.orgUid).then((counties) => holdingsOf(c.owner_key, { counties, exceptPin: c.pin })) : Promise.resolve(null)).catch(() => null);
-  // Texas has no sales table (and its pins aren't King County numbers): ownership is the appraisal district's
-  // owner of record and the date of the last deed.
-  if (String(c.county_fips ?? '').startsWith('48')) {
+  // Texas and North Carolina have no sales table (and their pins aren't King County numbers): ownership is the
+  // county's owner of record and the date of the last deed.
+  const deedState = { 48: 'TX', 37: 'NC' }[String(c.county_fips ?? '').slice(0, 2)];
+  if (deedState) {
     const p = await profileFor('0', c.lat, c.lng);
-    return res.json({ ...p, ownership: deedOwnership(c), holdings: await holdings });
+    return res.json({ ...p, ownership: deedOwnership(c, deedState), holdings: await holdings });
   }
   res.json({ ...(await profileFor(c.pin, c.lat, c.lng)), holdings: await holdings });
 }));
 
-function deedOwnership(c) {
+function deedOwnership(c, state) {
   const date = c.deed_date ? new Date(c.deed_date).toISOString().slice(0, 10) : null;
   const years = date ? Math.round(((Date.now() - Date.parse(date)) / (365.25 * 864e5)) * 10) / 10 : null;
   if (!c.owner_name && !date) return { available: true, records: 0, signals: ['no owner or deed on record'] };
-  return { available: true, records: date ? 1 : 0, deedOnly: true, state: 'TX',
-    owner: c.owner_name ? { name: c.owner_name, type: ownerType(c.owner_name), since: date, state: 'TX' } : null,
+  return { available: true, records: date ? 1 : 0, deedOnly: true, state,
+    owner: c.owner_name ? { name: c.owner_name, type: ownerType(c.owner_name), since: date, state } : null,
     lastTransfer: date ? { date, kind: 'deed recorded', years } : null, lastMarketSale: null, yearsSinceTransfer: years, yearsSinceMarketSale: null, signals: [] };
 }
 
