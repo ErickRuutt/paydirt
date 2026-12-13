@@ -13,7 +13,7 @@ export const state = {
   project: null,       // full project with spec, chips, areas, history
   catalog: null,       // requirements, preferences, signals, tags, criteria
   candidates: { type: 'FeatureCollection', features: [], total: 0, uncovered: [], subscores: [] },
-  searchText: '',
+  ownerFilter: '', // one owner's land, picked from the search box
   everywhere: false,
   showPassed: false,
   selectedPin: null,

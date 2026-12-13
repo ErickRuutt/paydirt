@@ -627,3 +627,10 @@ CREATE INDEX IF NOT EXISTS zoning_rules_lookup ON zoning_rules (jurisdiction, us
 -- Whose zoning map a parcel's zone came from, when that isn't simply its city or county: a North Carolina town
 -- zones land outside its limits, so the city a parcel sits in doesn't say whose rules apply.
 ALTER TABLE candidates ADD COLUMN IF NOT EXISTS zoning_place TEXT;
+-- Search lookup (src/lookup.js): fuzzy text indexes so an address, owner or parcel-number fragment is found without
+-- reading every parcel. The parcel-number index is over its digits only, so dashes and spaces don't matter.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX IF NOT EXISTS candidates_address_trgm ON candidates USING gin (address gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS candidates_owner_trgm ON candidates USING gin (owner_name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS candidates_city_trgm ON candidates USING gin (city gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS candidates_pin_digits_trgm ON candidates USING gin ((regexp_replace(pin, '\D', '', 'g')) gin_trgm_ops);

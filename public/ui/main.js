@@ -5,6 +5,7 @@ import { state, subscribe, emit, parseRoute, navigate } from './state.js';
 import { initMap, resizeMap, renderCandidatesOnMap, syncMapLayers, setSelectedPin, renderDock, stepParcel } from './mapView.js';
 import { renderChipStrip, openFiltersDrawer, openLayersDrawer } from './filters.js';
 import { openDossier } from './dossier.js';
+import { initSearch, clearSearch } from './search.js';
 import { renderTableView } from './tableView.js';
 import { renderSavedView } from './savedView.js';
 import { renderFitView } from './fitView.js';
@@ -126,6 +127,8 @@ async function selectProject(projectId, { reloadCandidates = true } = {}) {
   if (changed || !state.project) {
     state.project = await api(`/api/projects/${targetId}`);
     state.everywhere = false;
+    state.ownerFilter = '';
+    clearSearch(); // a lookup belongs to the project it was typed in
   }
   paintTopbar();
   renderRailProjects();
@@ -136,7 +139,7 @@ async function loadCandidates({ fitBounds = false } = {}) {
   if (!state.project) return;
   const seq = ++candSeq;
   const q = new URLSearchParams();
-  if (state.searchText) q.set('area', state.searchText);
+  if (state.ownerFilter) q.set('owner', state.ownerFilter);
   if (state.everywhere) q.set('everywhere', 'true');
   if (!state.showPassed) q.set('hidePassed', 'true');
   try {
@@ -290,25 +293,8 @@ function bindTopbar() {
     }
   };
 
-  // Search box
-  const sIn = document.getElementById('globalSearch');
-  const sClear = document.getElementById('searchClear');
-  const sKbd = document.getElementById('searchKbd');
-  let searchTimer;
-  sIn.oninput = () => {
-    state.searchText = sIn.value.trim();
-    sClear.hidden = !state.searchText;
-    sKbd.hidden = Boolean(state.searchText);
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => loadCandidates({ fitBounds: Boolean(state.searchText) }), 280);
-  };
-  sClear.onclick = () => {
-    sIn.value = '';
-    state.searchText = '';
-    sClear.hidden = true;
-    sKbd.hidden = false;
-    loadCandidates({ fitBounds: false });
-  };
+  // Search box: a lookup with suggestions (ui/search.js). Typing never changes the site list.
+  initSearch();
 
   // Filter / Areas / Layers / Undo / History triggers
   document.getElementById('openFiltersBtn').onclick = () => openFiltersDrawer();
@@ -340,10 +326,17 @@ function bindEvents() {
     else if (ev === 'layers:changed') syncMapLayers();
     else if (ev === 'areas:dialog') openProjectAreasModal();
     else if (ev === 'search:clear') {
-      document.getElementById('globalSearch').value = '';
-      state.searchText = '';
-      document.getElementById('searchClear').hidden = true;
-      document.getElementById('searchKbd').hidden = false;
+      clearSearch();
+      state.ownerFilter = '';
+      loadCandidates();
+    } else if (ev === 'search:owner') {
+      // One owner's land, picked from the search suggestions, across the project's counties.
+      state.ownerFilter = payload;
+      if (state.view !== 'map' && state.view !== 'table') navigate('map', { projectId: state.projectId });
+      loadCandidates({ fitBounds: true });
+    } else if (ev === 'areas:changed') {
+      state.project = await api(`/api/projects/${state.project.id}`);
+      paintTopbar();
       loadCandidates();
     } else if (ev === 'search:everywhere') {
       state.everywhere = true;

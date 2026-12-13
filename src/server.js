@@ -22,6 +22,7 @@ import { fitStatement } from './fit.js';
 import { nearRoad } from './addresses.js';
 import { researchParcel, latestResearch, RESEARCH_CREDITS } from './research.js';
 import { readZoning, readingStatus } from './zoningReader.js';
+import { lookup } from './lookup.js';
 import { draftAdvice } from './advice.js';
 import { getOutreach, setContact, logOutreach, removeOutreach } from './outreach.js';
 import { countyOf } from './counties.js';
@@ -135,6 +136,8 @@ app.post('/api/drafts/advice', wrap(async (req, res) => res.json(await draftAdvi
 app.post('/api/drafts/interview', wrap(async (req, res) => res.json(await interviewTurn({ messages: req.body?.messages }))));
 
 app.get('/api/projects/:id/candidates', wrap(async (req, res) => res.json(await projectCandidates(await projectOr404(req.params.id, req), req.query))));
+// The search box: towns, addresses, parcel numbers and company owners in the project's counties (src/lookup.js).
+app.get('/api/projects/:id/lookup', wrap(async (req, res) => res.json(await lookup(await projectOr404(req.params.id, req), req.query.q, { everywhere: req.query.everywhere === 'true' }))));
 app.get('/api/projects/:id/candidates/:pin', wrap(async (req, res) => {
   const p = await projectOr404(req.params.id, req);
   const c = await projectCandidate(p, req.params.pin);

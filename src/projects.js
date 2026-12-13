@@ -6,6 +6,7 @@ import { newId } from './ids.js';
 import { logEvent } from './identity.js';
 import { areasOf, areasOfMany, areaFilter, inAreas, areaLabel, placeAreas } from './projectAreas.js';
 import { resolvePlace, loadedFrom, sizeFor } from './unlock.js';
+import { projectCounties } from './lookup.js';
 
 // The smallest parcel the project asks for: its size requirement, else its size preference. null = no size set.
 function wantedMinAcres(spec) {
@@ -203,7 +204,9 @@ export async function projectCandidates(project, filters = {}) {
   const useInfo = projectUseInfo(project.spec);
   const z = zoningSqlFor(useInfo);
   const k = compileSpec(project.spec, { verdictExpr: z.verdictExpr });
-  const searching = Boolean(String(filters.area ?? '').trim());
+  // filters.owner: one owner's land (picked from the search box), within the project's counties.
+  const owner = String(filters.owner ?? '').trim();
+  const searching = Boolean(String(filters.area ?? '').trim()) || Boolean(owner);
   const where = ['c.excluded IS NULL', ...(searching ? [] : k.where)];
   const params = searching ? [] : [...k.whereParams];
   const add = (sql, ...v) => { where.push(sql); params.push(...v); };
@@ -211,11 +214,16 @@ export async function projectCandidates(project, filters = {}) {
   const everywhere = filters.everywhere === 'true';
   const scope = searching || filters.pins || everywhere ? null : areaFilter(project.areas);
   if (scope) add(scope.sql, ...scope.params);
+  if (owner) {
+    add('c.owner_name = ?', owner);
+    const fips = projectCounties(project, everywhere);
+    if (fips) add('c.county_fips = ANY(?)', fips);
+  }
   if (filters.minAcres) add('c.acres >= ?', Number(filters.minAcres));
   if (filters.maxAcres) add('c.acres <= ?', Number(filters.maxAcres));
   if (filters.verdict) add(`${z.verdictExpr} = ANY(?)`, String(filters.verdict).split(','));
   // Search box: address, parcel number (dashes optional) or town.
-  if (searching) {
+  if (String(filters.area ?? '').trim()) {
     const q = `%${String(filters.area).trim()}%`, digits = String(filters.area).replace(/\D/g, '');
     add(`(COALESCE(c.address, '') ILIKE ? OR COALESCE(c.city, '') ILIKE ? OR COALESCE(c.postal_city, '') ILIKE ?${digits.length >= 4 ? ' OR c.pin LIKE ?' : ''})`,
       q, q, q, ...(digits.length >= 4 ? [`%${digits}%`] : []));

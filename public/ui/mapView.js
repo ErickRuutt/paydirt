@@ -1,7 +1,7 @@
 // Full-bleed MapLibre GL JS controller + floating quiet 2-line parcel dock.
 // Stays mounted across Table/Pipeline switches so WebGL state and camera never reset.
 
-import { api, esc, siteTitle, where, ac, scoreBadge, scoreMapExpr, scoreMapExprPlain, scoreGradientCss, isScoreUnread, STATUS_TEXT, VERDICT_LABEL, basemapStyleUrl, toast } from './api.js';
+import { api, esc, siteTitle, where, ac, scoreBadge, scoreMapExpr, scoreMapExprPlain, scoreGradientCss, isScoreUnread, STATUS_TEXT, VERDICT_LABEL, basemapStyleUrl, toast, titleCase } from './api.js';
 import { state, emit } from './state.js';
 
 let map = null;
@@ -150,6 +150,13 @@ export function showParcelShape(geometry, { fly = true } = {}) {
   }
 }
 
+// Move the map to a [west, south, east, north] box (a town picked from the search box).
+export async function flyToBounds(b) {
+  await initMap();
+  if (!b || b.some((x) => !Number.isFinite(x))) return;
+  map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: { top: 60, bottom: 60, left: state.dockCollapsed ? 40 : 350, right: 40 }, maxZoom: 13, duration: 500 });
+}
+
 export function clearParcelShape() {
   map?.getSource('cand-sel')?.setData({ type: 'FeatureCollection', features: [] });
 }
@@ -236,9 +243,9 @@ export function renderDock() {
     noticeEl.hidden = false;
     noticeEl.innerHTML = `<span>${esc(fc.uncovered[0].note)}</span><button type="button" class="link-btn" id="dockUnlockBtn">Areas</button>`;
     noticeEl.querySelector('#dockUnlockBtn').onclick = () => emit('areas:dialog');
-  } else if (state.searchText) {
+  } else if (state.ownerFilter) {
     noticeEl.hidden = false;
-    noticeEl.innerHTML = `<span>Searching “${esc(state.searchText)}” across all loaded parcels</span><button type="button" class="link-btn" id="dockClearSearch">Clear</button>`;
+    noticeEl.innerHTML = `<span>Land owned by ${esc(titleCase(state.ownerFilter))}${state.everywhere || !state.project?.areas?.some((a) => a.county_fips) ? '' : ' in this project’s counties'}</span><button type="button" class="link-btn" id="dockClearSearch">Clear</button>`;
     noticeEl.querySelector('#dockClearSearch').onclick = () => emit('search:clear');
   } else {
     noticeEl.hidden = true;

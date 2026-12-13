@@ -1,6 +1,29 @@
 [
   {
     "date": "2026-12-13",
+    "title": "Search finds one thing, inside your project's counties",
+    "status": "live",
+    "changes": [
+      {
+        "what": "The search box now suggests matches as you type: towns, addresses, parcel numbers and company owners. Picking an address or parcel opens it on the map. The best match comes first, not the highest score.",
+        "why": "Search used to swap the whole site list for anything loosely matching the text, sorted by score, so the address you typed could sit far down a list of unrelated parcels."
+      },
+      {
+        "what": "Search only looks in the counties your project covers. If nothing matches there but the address exists in another loaded county, it says so and offers to add that county.",
+        "why": "A project in one county was getting results from other states. Adding a county is now the one deliberate step that widens what a search can return."
+      },
+      {
+        "what": "Typing in the search box no longer changes the list of sites. Picking a company owner shows that owner's land; picking a town moves the map there and offers to add it to the project.",
+        "why": "The list answers what fits the project. Search answers where one specific thing is. Mixing them hid the project's sites every time someone looked something up."
+      },
+      {
+        "what": "Search is faster. Paydirt keeps a text index of addresses, owners and parcel numbers.",
+        "why": "The first search on the live site took about nine seconds because it read every parcel and scored each match."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-13",
     "title": "Zoning names the town whose rules apply",
     "status": "live",
     "changes": [
