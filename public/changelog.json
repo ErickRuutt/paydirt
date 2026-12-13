@@ -1,6 +1,44 @@
 [
   {
     "date": "2026-12-13",
+    "title": "Boulder County, Colorado",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Boulder County is loaded: every parcel of 1 acre or more, with owner name and mailing address, the assessor's land and building values, the date of the last recorded deed and the assessor's account type. It's free to every account.",
+        "why": "It's Paydirt's first Colorado county. Boulder County publishes its parcel, assessor and sales records on a free county map service, so nothing has to be bought."
+      },
+      {
+        "what": "The assessor's account type takes exempt and state-assessed (utility and railroad) land out of search and marks agricultural land. Parcels that only carry a mineral or building-only account are left out.",
+        "why": "The roll labels these directly, which is more reliable than guessing from the owner's name. A mineral account is a right under someone else's land, not a site."
+      },
+      {
+        "what": "Parcels in unincorporated Boulder County carry the county's zone code and its name. Parcels inside Boulder, Longmont, Lafayette, Louisville, Erie, Superior, Lyons, Nederland, Jamestown and Ward say that the town's zoning map isn't loaded yet.",
+        "why": "The county's zoning map covers only the land the county zones. Each town keeps its own map, and those haven't been read, so Paydirt says so instead of showing a blank."
+      },
+      {
+        "what": "Nearby households for Boulder come from the Census for Boulder and the eight counties around it.",
+        "why": "A site's reach crosses county lines, so sites near Broomfield, Weld or Jefferson would otherwise undercount the people within driving distance."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-13",
+    "title": "Wake County: fewer wrong exclusions",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Wake parcels with the builders' inventory tax deferral stay in search. Water and sewer system parcels now leave search as utility property.",
+        "why": "The first load took any parcel with a tax exemption out of search as public or tax-exempt. Builders' inventory is private land held by a home builder, and water and sewer plants were being left in."
+      },
+      {
+        "what": "The user guide lists the counties Paydirt holds and what each one has.",
+        "why": "The guide only described King County, so nothing told a reader what to expect in Texas, North Carolina or Colorado."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-13",
     "title": "A public page for managed services",
     "status": "live",
     "changes": [

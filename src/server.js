@@ -278,11 +278,11 @@ app.get('/api/candidates/:pin/profile', wrap(async (req, res) => {
   if (!c) throw httpError(404, 'Candidate not found.');
   // Everything else this parcel's owner holds; a failure here never hides the rest of the profile.
   const holdings = (c.owner_key ? openCounties(req.user?.orgUid).then((counties) => holdingsOf(c.owner_key, { counties, exceptPin: c.pin })) : Promise.resolve(null)).catch(() => null);
-  // Texas and North Carolina have no sales table (and their pins aren't King County numbers): ownership is the
+  // Texas, North Carolina and Colorado have no sales table (and their pins aren't King County numbers): ownership is the
   // county's owner of record and the date of the last deed.
   // What Washington's zoning atlas says about this parcel's zone (src/zoneAtlas.js); never holds up the rest.
   const atlas = String(c.county_fips ?? '').startsWith('53') ? atlasFor(c.pin).catch(() => null) : Promise.resolve(null);
-  const deedState = { 48: 'TX', 37: 'NC' }[String(c.county_fips ?? '').slice(0, 2)];
+  const deedState = { 48: 'TX', 37: 'NC', '08': 'CO' }[String(c.county_fips ?? '').slice(0, 2)];
   if (deedState) {
     const p = await profileFor('0', c.lat, c.lng);
     return res.json({ ...p, ownership: deedOwnership(c, deedState), holdings: await holdings, atlas: await atlas });

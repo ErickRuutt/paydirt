@@ -56,6 +56,8 @@ test('HOA, exempt and state-assessed land leave search; farm land is flagged', (
   assert.equal(wakeRow({ ...base, LAND_CLASS_DECODE: 'Commercial', EXEMPTDESC: 'RELIGIOUS' }, square, noTowns).excluded, 'public or tax-exempt owner');
   assert.equal(wakeRow({ ...base, LAND_CLASS_DECODE: 'State Assessed' }, square, noTowns).excluded, 'utility property');
   assert.equal(wakeRow({ ...base, EXEMPTDESC: 'None' }, square, noTowns).excluded, null);
+  assert.equal(wakeRow({ ...base, EXEMPTDESC: 'BUILDERS INVENTORY', BILLING_CLASS_DECODE: 'Business' }, square, noTowns).excluded, null);
+  assert.equal(wakeRow({ ...base, LAND_CLASS_DECODE: 'Water/Sewer System' }, square, noTowns).excluded, 'utility property');
   const farm = wakeRow({ ...base, LAND_CLASS_DECODE: 'Agriculture' }, square, noTowns);
   assert.equal(farm.excluded, null);
   assert.equal(farm.current_use, 'Agriculture');

@@ -52,7 +52,10 @@ export function wakeCountyZoneName(code) {
 }
 
 // Wake's land classes that take a parcel out of search, and why.
-const EXCLUDED_CLASS = { HOA: 'homeowners association common area', EXEMPT: 'public or tax-exempt owner', 'STATE ASSESSED': 'utility property' };
+const EXCLUDED_CLASS = { HOA: 'homeowners association common area', EXEMPT: 'public or tax-exempt owner', 'STATE ASSESSED': 'utility property',
+  'WATER/SEWER SYSTEM': 'utility property' };
+// Exemptions that are tax deferrals on private land, not a public or tax-exempt owner.
+const PRIVATE_EXEMPTION = new Set(['NONE', 'BUILDERS INVENTORY']);
 
 // "HOLLY SPRINGS NC 27540-4452" → { city: 'HOLLY SPRINGS', state: 'NC' }.
 export function cityStateZip(line) {
@@ -96,7 +99,7 @@ export function wakeRow(a, geometry, towns, zone = null) {
 
   let excluded = EXCLUDED_CLASS[landClass] ?? null;
   if (!excluded && billing === 'HOME ASSOC') excluded = 'homeowners association common area';
-  else if (!excluded && (billing === 'EXEMPT' || billing === 'PUBLIC' || (exemption && exemption.toUpperCase() !== 'NONE'))) excluded = 'public or tax-exempt owner';
+  else if (!excluded && (billing === 'EXEMPT' || billing === 'PUBLIC' || (exemption && !PRIVATE_EXEMPTION.has(exemption.toUpperCase())))) excluded = 'public or tax-exempt owner';
   else if (!excluded && !land && !impr) excluded = 'no assessed value (public land, roads or water)';
 
   return {

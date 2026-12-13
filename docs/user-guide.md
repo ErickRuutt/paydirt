@@ -212,9 +212,29 @@ neighbors each stood, and how the project ended.
   a few projects, read the rows before the counts.
 - Click a project's name to open what was said about it.
 
+## Where Paydirt has land
+
+Paydirt holds parcels county by county. What each one carries depends on what that county publishes.
+
+| Where | Parcels held | Zoning | Good to know |
+|---|---|---|---|
+| King and Pierce counties, Washington | 5 acres and up | Zone code, and what the zone allows where it has been read | King has sale prices and full sales history |
+| Kitsap County, Washington | 1 acre and up | Not loaded | |
+| Dallas–Fort Worth, Texas (11 counties) | 1 acre and up | The zone the appraisal district lists, where it lists one. Land outside city limits has no zoning | Texas doesn't make sale prices public. Some counties have no values or no farm marking |
+| Wake County, North Carolina | 1 acre and up | Zone code from the county's or the town's map | Last deed date only. What each zone allows hasn't been read |
+| Boulder County, Colorado | 1 acre and up | Zone code and name on unincorporated land only | Last deed date only. Town zoning maps aren't loaded |
+
+- **Land left out of search.** In every county, public, tax-exempt, utility and homeowners association land is
+  set aside so it doesn't crowd the results.
+- **Farm land values.** North Carolina and Colorado tax farm land on what it can grow, so its listed land value
+  is far below what it would sell for. Don't rank farm parcels by land value there.
+- **Outside Washington, the Owner section** shows the owner on record and the date of the last deed, with a
+  link to that state's business search when the owner is a company.
+
 ## What Paydirt doesn't know yet
 
 - **Whether your use is allowed**, for any type other than a sports facility.
+- **Town zoning in Boulder County**, and zoning in Kitsap County.
 - **Price.** There are no asking prices or comparable sales, only assessed values.
 - **Development cost.** Nothing on utilities, site work, impact fees or frontage. The buildable check
   covers slope, wetlands and flood.

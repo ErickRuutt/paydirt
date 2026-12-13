@@ -3,6 +3,7 @@
 // Usage: npm run import:census -- [county code …]   (three digits, e.g. 033 053; default: every county Paydirt names in the state)
 //        CENSUS_STATE=48 npm run import:census       (Texas: Dallas–Fort Worth and the counties around it)
 //        CENSUS_STATE=37 npm run import:census       (North Carolina: Wake and the Triangle around it)
+//        CENSUS_STATE=08 npm run import:census       (Colorado: Boulder and the counties around it)
 import { connect, insertMany, setMeta } from './lib/pg-script.js';
 import { allCounties } from '../src/counties.js';
 import { INCOMES } from '../src/demand.js';
@@ -13,7 +14,9 @@ const DFW = ['113', '439', '085', '121', '139', '251', '257', '367', '397', '497
 const ACS_YEAR = Number(process.env.ACS_YEAR ?? 2024);
 // North Carolina: Wake and the Triangle counties around it (Durham, Orange, Chatham, Harnett, Johnston, Nash, Franklin, Granville).
 const TRIANGLE = ['183', '063', '135', '037', '085', '101', '127', '069', '077'];
-const REGIONS = { 48: DFW, 37: TRIANGLE };
+// Colorado: Boulder and the counties around it (Larimer, Weld, Broomfield, Adams, Jefferson, Gilpin, Grand, Denver).
+const FRONT_RANGE = ['013', '069', '123', '014', '001', '059', '047', '049', '031'];
+const REGIONS = { 48: DFW, 37: TRIANGLE, '08': FRONT_RANGE };
 const codes = process.argv.slice(2).length ? process.argv.slice(2) : REGIONS[STATE] ?? allCounties().filter((c) => c.fips.startsWith(STATE)).map((c) => c.fips.slice(2));
 const key = process.env.CENSUS_API_KEY;
 if (!key) console.log('No CENSUS_API_KEY in .env, so only shapes are imported. Get a free key at https://api.census.gov/data/key_signup.html and rerun.');
@@ -81,7 +84,7 @@ for (const COUNTY of codes) {
 }
 if (key) await withDb(async (client) => {
   const { rows } = await client.query('SELECT count(*)::int AS n, string_agg(DISTINCT left(geoid, 2), \',\') AS states FROM block_groups WHERE acs_year IS NOT NULL');
-  const names = { 53: 'Washington', 48: 'Texas (Dallas–Fort Worth)', 37: 'North Carolina (the Triangle)' };
+  const names = { 53: 'Washington', 48: 'Texas (Dallas–Fort Worth)', 37: 'North Carolina (the Triangle)', '08': 'Colorado (Boulder and the northern Front Range)' };
   await setMeta(client, 'acs', rows[0].n, `ACS ${ACS_YEAR} 5-year, block groups, ${rows[0].states.split(',').map((s) => names[s] ?? s).join(' and ')}`);
 });
 console.log(`Done: ${shapesN} shapes, ${matched} with demographics.`);
