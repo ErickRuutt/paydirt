@@ -1,5 +1,24 @@
 [
   {
+    "date": "2026-12-13",
+    "title": "What Washington's zoning allows, from the state's zoning atlas",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Each King County site's report now shows what its zone allows for 11 common uses (housing, retail and dining, office, light and heavy industry, warehouses, data centers, utility solar and batteries, farming, forestry and mining) as permitted, conditional, limited or not permitted, with the zone's height, density, lot coverage and minimum lot size, from Washington's Department of Commerce zoning atlas.",
+        "why": "Until now Paydirt only had answers for sports facilities, read city by city. The state's free zoning atlas has already sorted every zone into these uses, so a housing or warehouse buyer gets a first answer on the site report instead of nothing."
+      },
+      {
+        "what": "Atlas answers are marked Likely, name the atlas and the date it read the city's code, and link to the code chapter. Where the county's own zone code differs from the atlas's (a city that has rezoned since 2024), the atlas verdict is held back and the difference is shown.",
+        "why": "The atlas read most codes in late 2024, before many cities' 2025 middle-housing rezones. A likely answer that admits its age is useful; an outdated one presented as fact would not be."
+      },
+      {
+        "what": "Sites with no zone on record get the atlas's zone and its general kind (residential, commercial, mixed use, industrial, rural, or farm and forest).",
+        "why": "The kind of zone is what search uses to rank a project's sites while a town's code is still unread, and the atlas fills it in where county data has no zone or no name for it."
+      }
+    ]
+  },
+  {
     "date": "2026-12-09",
     "title": "Wake County, North Carolina",
     "status": "live",

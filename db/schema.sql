@@ -599,3 +599,27 @@ ALTER TABLE candidates ADD COLUMN IF NOT EXISTS deed_date DATE;
 -- their cleaned-up name; people on name and mailing address. Confidential and blank owners have none.
 ALTER TABLE candidates ADD COLUMN IF NOT EXISTS owner_key TEXT;
 CREATE INDEX IF NOT EXISTS candidates_owner_key ON candidates (owner_key) WHERE owner_key IS NOT NULL;
+
+-- Added Dec 9, 2026: zones from the Washington State Zoning Atlas (WA Department of Commerce), one row per
+-- jurisdiction and zone: what the zone allows for 11 uses and its development standards (src/zoneAtlas.js).
+-- The atlas is "illustrative", read from each code around late 2024, so its answers are shown as Likely and
+-- only where its zone matches the parcel's own zone code. jurisdiction is "<county_fips>:<CITY>" ("<county_fips>:" = unincorporated).
+CREATE TABLE IF NOT EXISTS zone_atlas (
+  jurisdiction TEXT NOT NULL,
+  zone TEXT NOT NULL,
+  place TEXT NOT NULL,                      -- the atlas's name for the jurisdiction
+  zone_name TEXT,
+  general TEXT,                             -- atlas general class code (COM, IND, LIR, MR, MXU, RUR, NRL, ...)
+  specific TEXT,                            -- atlas specific class code (MHR3-4, MXU4, COMRET, ...)
+  uses JSONB NOT NULL,                      -- {"residential": "P", "retail": "X", ...}: P / C / LA / X / U
+  standards JSONB NOT NULL,                 -- {"max_height_ft": 35, "max_far": 2, ...}; absent = not on record
+  reference_url TEXT,
+  code_read_at DATE,                        -- when the atlas read the jurisdiction's code
+  normalized_at DATE,
+  source TEXT NOT NULL DEFAULT 'waza',
+  fetched_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (jurisdiction, zone)
+);
+-- The atlas zone each parcel's centre point falls in (NULL = not checked or outside the atlas).
+ALTER TABLE candidates ADD COLUMN IF NOT EXISTS atlas_jurisdiction TEXT;
+ALTER TABLE candidates ADD COLUMN IF NOT EXISTS atlas_zone TEXT;

@@ -70,7 +70,8 @@ export async function fillZoneKinds(fips = null) {
     const kind = zoneKind(g);
     total += g.n; if (kind) known += g.n;
     await run(`UPDATE candidates SET zone_kind = $1 WHERE county_fips = $2 AND city IS NOT DISTINCT FROM $3
-      AND zoning IS NOT DISTINCT FROM $4 AND zone_name IS NOT DISTINCT FROM $5 AND zone_kind IS DISTINCT FROM $1`,
+      AND zoning IS NOT DISTINCT FROM $4 AND zone_name IS NOT DISTINCT FROM $5 AND zone_kind IS DISTINCT FROM $1
+      AND ($1::text IS NOT NULL OR atlas_zone IS NULL)`, // a kind from the zoning atlas (src/zoneAtlas.js) isn't erased for want of a name
     [kind, g.county_fips, g.city, g.zoning, g.zone_name]);
   }
   return { known, total };

@@ -25,6 +25,7 @@ import { readZoning, readingStatus } from './zoningReader.js';
 import { draftAdvice } from './advice.js';
 import { getOutreach, setContact, logOutreach, removeOutreach } from './outreach.js';
 import { countyOf } from './counties.js';
+import { atlasFor } from './zoneAtlas.js';
 import { coverage, countyList, listRequests, requestArea, AREA_KINDS, AREA_STATUSES } from './areas.js';
 import { quote, unlockCounty, listUnlocks, creditBalance, resolvePlace, SIZES } from './unlock.js';
 import { listAreas, addArea, removeArea, areaLabel, areaFilter } from './projectAreas.js';
@@ -279,12 +280,14 @@ app.get('/api/candidates/:pin/profile', wrap(async (req, res) => {
   const holdings = (c.owner_key ? openCounties(req.user?.orgUid).then((counties) => holdingsOf(c.owner_key, { counties, exceptPin: c.pin })) : Promise.resolve(null)).catch(() => null);
   // Texas and North Carolina have no sales table (and their pins aren't King County numbers): ownership is the
   // county's owner of record and the date of the last deed.
+  // What Washington's zoning atlas says about this parcel's zone (src/zoneAtlas.js); never holds up the rest.
+  const atlas = String(c.county_fips ?? '').startsWith('53') ? atlasFor(c.pin).catch(() => null) : Promise.resolve(null);
   const deedState = { 48: 'TX', 37: 'NC' }[String(c.county_fips ?? '').slice(0, 2)];
   if (deedState) {
     const p = await profileFor('0', c.lat, c.lng);
-    return res.json({ ...p, ownership: deedOwnership(c, deedState), holdings: await holdings });
+    return res.json({ ...p, ownership: deedOwnership(c, deedState), holdings: await holdings, atlas: await atlas });
   }
-  res.json({ ...(await profileFor(c.pin, c.lat, c.lng)), holdings: await holdings });
+  res.json({ ...(await profileFor(c.pin, c.lat, c.lng)), holdings: await holdings, atlas: await atlas });
 }));
 
 function deedOwnership(c, state) {

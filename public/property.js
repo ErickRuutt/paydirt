@@ -88,7 +88,7 @@ window.paydirtProperty = (() => {
     const b = new maplibregl.LngLatBounds(); eachCoord(c.geometry, (x) => b.extend(x));
     map.fitBounds(b, { padding: 70, maxZoom: 17, duration: 0 });
     render(c, project ?? { chips: [] }, catalog);
-    api(`/api/candidates/${encodeURIComponent(pin)}/profile`).then((r) => { if (current?.pin === pin) { renderOwnership(r.ownership); renderHoldings(r.holdings); } })
+    api(`/api/candidates/${encodeURIComponent(pin)}/profile`).then((r) => { if (current?.pin === pin) { renderOwnership(r.ownership); renderHoldings(r.holdings); renderAtlas(r.atlas); } })
       .catch((e) => { const el = document.getElementById('pmOwn'); if (el) el.textContent = e.message; });
   }
 
@@ -107,7 +107,7 @@ window.paydirtProperty = (() => {
       </section>
       <section><h2>Zoning <span class="pill ${v[0]}">${v[1]}</span></h2>
         <dl><dt>Zone</dt><dd>${c.zoning_basis === 'state-law' ? 'None (outside city limits)' : `${esc(c.zoning || '—')}${c.zone_name && c.zone_name !== c.zoning ? ` · ${esc(c.zone_name)}` : ''}`}</dd></dl>
-        <p class="small" data-taper="3">${esc(c.sports_note ?? '')}</p></section>
+        <p class="small" data-taper="3">${esc(c.sports_note ?? '')}</p><div id="pmAtlas"></div></section>
       <section><h2>Owner</h2>
         <div data-taper="2">${(c.signals ?? []).map((s) => `<span class="chip">${esc(s)}</span>`).join('') || '<span class="muted">No owner signals.</span>'}</div>
         <dl><dt>Tax bill mailed to</dt><dd>${esc(c.mail_city_state || '—')}</dd></dl>
@@ -120,6 +120,27 @@ window.paydirtProperty = (() => {
         <p class="muted small">County assessed values, not market prices.</p></section>`;
     window.paydirtTaper?.apply(el);
     paydirtOutreach.mount(el.querySelector('#pmOutreach'), { projectId: current.projectId, pin: current.pin, api, onChange: changed });
+  }
+
+  // Washington's zoning atlas: what the zone allows for common uses, as Likely, dated, with the code to check.
+  const ATLAS_TONE = { permitted: 'pass', conditional: 'review', prohibited: 'fail', unknown: '' };
+  const ATLAS_WORD = { permitted: 'Permitted', conditional: 'Conditional', prohibited: 'Not permitted', unknown: 'Not on record' };
+  function renderAtlas(a) {
+    const el = document.getElementById('pmAtlas'); if (!el || !a) return;
+    const read = a.codeReadAt ? `as the atlas read ${esc(a.place)}’s code on ${esc(a.codeReadAt)}` : `as the atlas read ${esc(a.place)}’s code`;
+    const code = a.referenceUrl ? ` <a href="${esc(a.referenceUrl)}" target="_blank" rel="noopener">Check the code</a>.` : '';
+    const credit = `<p class="muted small">Source: <a href="${esc(a.source)}" target="_blank" rel="noopener">${esc(a.credit)}</a>. Illustrative, not an official reading of the code.</p>`;
+    if (!a.match) {
+      el.innerHTML = `<h3>Washington zoning atlas</h3><p class="small">The atlas has this parcel in zone <b>${esc(a.zone)}</b>${a.zoneName ? ` (${esc(a.zoneName)})` : ''}, ${read}, but the county records ${a.parcelZone ? `<b>${esc(a.parcelZone)}</b>` : 'no zone'}. The city may have rezoned since, so the atlas’s list of allowed uses isn’t shown.${code}</p>${credit}`;
+      return;
+    }
+    const uses = a.uses.map((u) => `<div class="bizRow"><span>${esc(u.label)}</span><span class="pill ${ATLAS_TONE[u.verdict] ?? ''}">${u.code === 'LA' ? 'Limited' : ATLAS_WORD[u.verdict]}</span></div>`).join('');
+    const num = (v) => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const std = a.standards.map((s) => `<dt>${esc(s.label)}</dt><dd>${num(s.value)}${s.unit ? ` ${esc(s.unit)}` : ''}</dd>`).join('');
+    el.innerHTML = `<h3>Likely allowed here <span class="muted small">(Washington zoning atlas)</span></h3>
+      <p class="small">Zone ${esc(a.zone)}${a.zoneName ? ` · ${esc(a.zoneName)}` : ''}${a.general ? ` · ${esc(a.general)}` : ''}, ${read}. Codes change; confirm in the code before relying on it.${code}</p>
+      <div class="biz" data-taper="6">${uses}</div>${std ? `<dl>${std}</dl>` : ''}${credit}`;
+    window.paydirtTaper?.apply(el);
   }
 
   function renderOwnership(o) {
