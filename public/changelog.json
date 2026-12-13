@@ -1,6 +1,21 @@
 [
   {
     "date": "2026-12-13",
+    "title": "Faster search, and a faster app",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Paydirt's server now runs in Oregon, next to its database, instead of Virginia.",
+        "why": "Every question the server asked the database crossed the country and back, about 65 thousandths of a second each time. A screen that asks several questions paid that several times over."
+      },
+      {
+        "what": "The search box asks for towns, addresses and owners at the same moment instead of one after another.",
+        "why": "Each search itself took under a thousandth of a second; the waiting was the trips in between. Suggestions took about half a second to appear on the live site."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-13",
     "title": "Search finds one thing, inside your project's counties",
     "status": "live",
     "changes": [

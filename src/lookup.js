@@ -39,46 +39,45 @@ export async function lookup(project, raw, { everywhere = false } = {}) {
   const any = `%${like(q.text)}%`, starts = `${like(q.text)}%`;
   const PARCEL_COLS = 'c.pin, c.address, c.address_near, c.city, c.postal_city, c.acres, c.county_fips, c.excluded';
 
-  const parcelsBy = async (scopeSql, scopeParams, limit, fuzzy = false) => {
-    if (q.asPin) {
-      return all(`SELECT ${PARCEL_COLS} FROM candidates c WHERE ${scopeSql}${PIN_DIGITS} LIKE ?
-        ORDER BY (${PIN_DIGITS} LIKE ?) DESC, length(c.pin), c.pin LIMIT ${limit}`, [...scopeParams, `%${q.digits}%`, `%${q.digits}`]);
-    }
-    const rows = await all(`SELECT ${PARCEL_COLS} FROM candidates c WHERE ${scopeSql}c.address ILIKE ?
-      ORDER BY CASE WHEN upper(c.address) = upper(?) THEN 0 WHEN c.address ILIKE ? THEN 1 ELSE 2 END, length(c.address), c.address LIMIT ${limit}`,
-    [...scopeParams, any, q.text, starts]);
-    if (rows.length || !fuzzy || !q.hasLetters || q.text.length < 6) return rows;
-    // Nothing contains the text as typed ("coyote hil rd", "Road" for "Rd"): take the closest addresses instead.
-    return all(`SELECT ${PARCEL_COLS} FROM candidates c WHERE ${scopeSql}? <% c.address
-      ORDER BY word_similarity(?, c.address) DESC, length(c.address) LIMIT ${limit}`, [...scopeParams, q.text, q.text]);
-  };
+  // The text as typed: a parcel number by its digits, or an address containing it, best match first.
+  const exact = (scopeSql, scopeParams, limit) => (q.asPin
+    ? all(`SELECT ${PARCEL_COLS} FROM candidates c WHERE ${scopeSql}${PIN_DIGITS} LIKE ?
+        ORDER BY (${PIN_DIGITS} LIKE ?) DESC, length(c.pin), c.pin LIMIT ${limit}`, [...scopeParams, `%${q.digits}%`, `%${q.digits}`])
+    : all(`SELECT ${PARCEL_COLS} FROM candidates c WHERE ${scopeSql}c.address ILIKE ?
+        ORDER BY CASE WHEN upper(c.address) = upper(?) THEN 0 WHEN c.address ILIKE ? THEN 1 ELSE 2 END, length(c.address), c.address LIMIT ${limit}`,
+    [...scopeParams, any, q.text, starts]));
+  // Nothing contains the text as typed ("coyote hil rd", "Road" for "Rd"): the closest addresses instead.
+  const canBeNear = !q.asPin && q.hasLetters && q.text.length >= 6;
+  const near = (scopeSql, scopeParams, limit) => (canBeNear
+    ? all(`SELECT ${PARCEL_COLS} FROM candidates c WHERE ${scopeSql}? <% c.address
+        ORDER BY word_similarity(?, c.address) DESC, length(c.address) LIMIT ${limit}`, [...scopeParams, q.text, q.text])
+    : []);
+  const inProject = (t) => (project?.areas ?? []).some((a) => a.county_fips === t.county_fips && (!a.place || String(t.city).toLowerCase().includes(a.place.toLowerCase())));
 
-  let parcels = await parcelsBy(inScope, scopeP, 6);
-
-  let towns = [], owners = [];
-  if (q.hasLetters) {
-    const inProject = (t) => (project?.areas ?? []).some((a) => a.county_fips === t.county_fips && (!a.place || String(t.city).toLowerCase().includes(a.place.toLowerCase())));
-    towns = (await all(`SELECT c.city, c.county_fips, count(*)::int AS sites, min(c.lng) AS w, min(c.lat) AS s, max(c.lng) AS e, max(c.lat) AS n
+  // The three kinds of match are asked for together: each is quick, and the wait is the trip to the database.
+  let [parcels, towns, owners] = await Promise.all([
+    exact(inScope, scopeP, 6),
+    q.hasLetters ? all(`SELECT c.city, c.county_fips, count(*)::int AS sites, min(c.lng) AS w, min(c.lat) AS s, max(c.lng) AS e, max(c.lat) AS n
       FROM candidates c WHERE ${inScope}c.city ILIKE ? AND c.excluded IS NULL AND c.lat IS NOT NULL GROUP BY c.city, c.county_fips
-      ORDER BY (c.city ILIKE ?) DESC, count(*) DESC LIMIT 4`, [...scopeP, any, starts]))
-      .map((t) => ({ name: t.city, county_fips: t.county_fips, county: countyLabel(t.county_fips), sites: t.sites, bounds: [Number(t.w), Number(t.s), Number(t.e), Number(t.n)], inProject: inProject(t) }));
-    if (q.text.length >= 3) {
-      owners = (await all(`SELECT c.owner_name AS name, count(*)::int AS parcels, round(sum(c.acres)::numeric, 1)::float AS acres
-        FROM candidates c WHERE ${inScope}c.owner_name ILIKE ? AND c.owner_type = ANY(?) AND c.excluded IS NULL GROUP BY c.owner_name
-        ORDER BY (c.owner_name ILIKE ?) DESC, count(*) DESC, c.owner_name LIMIT 4`, [...scopeP, any, OWNER_TYPES, starts]));
-    }
-  }
+      ORDER BY (c.city ILIKE ?) DESC, count(*) DESC LIMIT 4`, [...scopeP, any, starts]) : [],
+    q.hasLetters && q.text.length >= 3 ? all(`SELECT c.owner_name AS name, count(*)::int AS parcels, round(sum(c.acres)::numeric, 1)::float AS acres
+      FROM candidates c WHERE ${inScope}c.owner_name ILIKE ? AND c.owner_type = ANY(?) AND c.excluded IS NULL GROUP BY c.owner_name
+      ORDER BY (c.owner_name ILIKE ?) DESC, count(*) DESC, c.owner_name LIMIT 4`, [...scopeP, any, OWNER_TYPES, starts]) : [],
+  ]);
+  towns = towns.map((t) => ({ name: t.city, county_fips: t.county_fips, county: countyLabel(t.county_fips), sites: t.sites, bounds: [Number(t.w), Number(t.s), Number(t.e), Number(t.n)], inProject: inProject(t) }));
 
-  // Close-but-not-exact addresses are a last resort: only when nothing at all matched the text as typed.
-  if (!parcels.length && !towns.length && !owners.length) parcels = await parcelsBy(inScope, scopeP, 6, true);
-
-  // Nothing in the project's counties: say where else Paydirt holds a match, so adding that county is a choice.
+  // Nothing matched the text as typed. Close-but-not-exact addresses are the last resort, and when the project's
+  // counties hold none of those either, say where else Paydirt holds a match, so adding that county is a choice.
   let elsewhere = [];
-  if (fips && !parcels.length && !towns.length && !owners.length) {
-    const out = await parcelsBy('NOT (c.county_fips = ANY(?)) AND ', [fips], 60, true);
-    const by = new Map();
-    for (const r of out) by.set(r.county_fips, (by.get(r.county_fips) ?? 0) + 1);
-    elsewhere = [...by].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f, n]) => ({ county_fips: f, county: countyLabel(f) ?? f, matches: n }));
+  if (!parcels.length && !towns.length && !owners.length) {
+    const out = 'NOT (c.county_fips = ANY(?)) AND ';
+    const [close, outExact, outNear] = await Promise.all([near(inScope, scopeP, 6), fips ? exact(out, [fips], 60) : [], fips ? near(out, [fips], 60) : []]);
+    parcels = close;
+    if (!close.length) {
+      const by = new Map();
+      for (const r of (outExact.length ? outExact : outNear)) by.set(r.county_fips, (by.get(r.county_fips) ?? 0) + 1);
+      elsewhere = [...by].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f, n]) => ({ county_fips: f, county: countyLabel(f) ?? f, matches: n }));
+    }
   }
   return { ...empty, towns, parcels: parcels.map((p) => ({ ...p, county: countyLabel(p.county_fips) })), owners, elsewhere };
 }
