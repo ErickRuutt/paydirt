@@ -37,6 +37,7 @@ test('a vacant Wake parcel maps owner, mail, deed, values and zone', () => {
   assert.equal(r.land_value, 430225);
   assert.equal(r.zoning, 'R-30');
   assert.equal(r.zone_name, 'Residential');
+  assert.equal(r.zoning_place, 'Wake County');
   assert.equal(r.excluded, null);
   assert.ok(JSON.parse(r.tags).includes('vacant-land'));
   assert.equal(r.present_use, 'Vacant');
@@ -78,4 +79,12 @@ test('unincorporated Wake zone codes are named only where the meaning is plain',
   assert.equal(wakeCountyZoneName('I-2'), 'Heavy Industrial');
   assert.equal(wakeCountyZoneName('HD'), null);
   assert.equal(wakeCountyZoneName('PD'), null);
+});
+
+test('a town’s zone outside its limits is not read as the county’s code', async () => {
+  const { zonedByAnotherPlace } = await import('../src/zoningReader.js');
+  assert.equal(zonedByAnotherPlace('37183', null, 'Raleigh'), true); // Raleigh zones this land, outside its limits
+  assert.equal(zonedByAnotherPlace('37183', null, 'Wake County'), false);
+  assert.equal(zonedByAnotherPlace('37183', 'RALEIGH', 'Raleigh'), false);
+  assert.equal(zonedByAnotherPlace('53033', null, null), false);
 });

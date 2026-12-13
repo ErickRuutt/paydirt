@@ -17,7 +17,6 @@ export const ZONE_LAYERS = [
 ];
 
 export const jurisdictionKey = (fips, city) => `${fips}:${city ?? ''}`;
-export const SPORTS_USE = 'sports_facility';
 export const layersFor = (fips) => ZONE_LAYERS.filter((l) => l.fips === String(fips));
 export const hasZoneLayer = (fips, city) => ZONE_LAYERS.some((l) => l.fips === String(fips) && l.city === (city ?? null));
 
@@ -43,21 +42,21 @@ export async function fillZones(fips) {
     if (pins.length) {
       await pool.query(`UPDATE candidates c SET zoning = v.code, zone_name = v.name, updated_at = now()
         FROM unnest($1::text[], $2::text[], $3::text[]) AS v(pin, code, name) WHERE c.pin = v.pin AND c.county_fips = $4`, [pins, codes, names, l.fips]);
-      // Parcels with no verdict yet say what is and isn't known; ones already read keep their verdict.
-      await pool.query(`UPDATE candidates SET sports_note = $3 WHERE county_fips = $1 AND city IS NOT DISTINCT FROM $2 AND sports_verdict = 'unknown' AND zoning_basis IS NULL AND zoning IS NOT NULL`,
-        [l.fips, l.city, `${l.place}'s rules for this use have not been read yet.`]);
+      // Apply any already-stored verdicts for legacy sports columns; other uses resolve directly from zoning_rules.
     }
-    await applyVerdicts(l.fips, l.city);
+    await applyVerdicts(l.fips, l.city, 'sports_facility');
     out.push({ place: l.place, parcels: rows.length, zoned: pins.length });
   }
   return out;
 }
 
-// Copy the stored verdicts for one jurisdiction onto its parcels.
-export async function applyVerdicts(fips, city, q = pool) {
+// Copy stored verdicts for one jurisdiction and use onto legacy candidates columns (sports_facility only).
+// All uses resolve dynamically from zoning_rules at query time (src/zoningResolve.js).
+export async function applyVerdicts(fips, city, use = 'sports_facility', q = pool) {
+  if (use !== 'sports_facility') return 0;
   const r = await q.query(`UPDATE candidates c SET sports_verdict = r.verdict, sports_note = r.notes, zoning_source = r.source_url, zoning_basis = r.basis, updated_at = now()
     FROM zoning_rules r WHERE r.jurisdiction = $1 AND r.use = $2 AND upper(r.zone) = upper(c.zoning) AND c.county_fips = $3 AND c.city IS NOT DISTINCT FROM $4`,
-  [jurisdictionKey(fips, city), SPORTS_USE, String(fips), city ?? null]);
+  [jurisdictionKey(fips, city), use, String(fips), city ?? null]);
   return r.rowCount;
 }
 

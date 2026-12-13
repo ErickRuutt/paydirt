@@ -14,7 +14,7 @@ export async function coverage() {
   const counties = (await all(`SELECT county_fips, count(*)::int AS sites, min(acres) AS min_acres FROM candidates WHERE excluded IS NULL GROUP BY 1 ORDER BY 2 DESC`))
     .map((r) => { const c = countyOf(r.county_fips); return { fips: r.county_fips, name: c ? `${c.name}, ${c.state}` : r.county_fips, sites: r.sites, minAcres: Math.floor(r.min_acres ?? 0) }; });
   const places = await all(`SELECT county_fips, COALESCE(city, '') AS city, count(*)::int AS sites,
-      count(*) FILTER (WHERE sports_verdict <> 'unknown')::int AS zoned
+      count(*) FILTER (WHERE zoning IS NOT NULL OR zoning_basis = 'state-law')::int AS zoned
     FROM candidates WHERE excluded IS NULL GROUP BY 1, 2 ORDER BY 3 DESC`);
   const meta = await one("SELECT imported_at FROM dataset_meta WHERE name = 'candidates'");
   return {

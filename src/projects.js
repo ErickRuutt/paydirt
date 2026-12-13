@@ -1,5 +1,7 @@
 import { all, one, run, pool } from './db.js';
 import { normalizeSpec, compileSpec, failedChecks } from './spec.js';
+import { projectUseInfo } from './uses.js';
+import { zoningSqlFor, hydrateZoningDetail } from './zoningResolve.js';
 import { newId } from './ids.js';
 import { logEvent } from './identity.js';
 import { areasOf, areasOfMany, areaFilter, inAreas, areaLabel, placeAreas } from './projectAreas.js';
@@ -14,7 +16,7 @@ function wantedMinAcres(spec) {
 // Projects: one buyer's search, owned by an organization. Members of the org see its projects;
 // project_members records who created/joined, ready for per-project access later.
 
-const parse = (r) => r && { ...r, spec: JSON.parse(r.spec) };
+const parse = (r) => r && { ...r, spec: normalizeSpec(JSON.parse(r.spec)).spec };
 
 export async function listProjects(orgUid) {
   const rows = (await all(`SELECT p.id, p.project_uid, p.name, p.brief, p.spec, p.spec_version, p.created_by, p.created_at, p.updated_at,
@@ -23,7 +25,15 @@ export async function listProjects(orgUid) {
       (SELECT max(pp.updated_at) FROM project_properties pp WHERE pp.project_id = p.id) AS last_activity
     FROM projects p WHERE NOT p.archived AND p.org_uid = ? ORDER BY COALESCE((SELECT max(pp.updated_at) FROM project_properties pp WHERE pp.project_id = p.id), p.updated_at) DESC`, [orgUid])).map(parse);
   const areas = await areasOfMany(rows.map((r) => r.id));
-  return rows.map((r) => ({ ...r, areas: areas.get(r.id) ?? [] }));
+  return rows.map((r) => {
+    const u = projectUseInfo(r.spec);
+    return { ...r, areas: areas.get(r.id) ?? [], use: { key: u.key, label: u.label, phrase: u.phrase } };
+  });
+}
+
+export async function archiveProject(id, orgUid) {
+  const r = await run('UPDATE projects SET archived = true, updated_at = now() WHERE id = ? AND org_uid = ? AND NOT archived', [Number(id), orgUid]);
+  if (!r.rowCount) throw Object.assign(new Error('Project not found.'), { status: 404 });
 }
 
 // A project is only visible to its own organization.
@@ -105,8 +115,8 @@ export async function updateProject(id, { name, brief, spec, changeNote = '', ba
 
 // How many sites a draft spec would show, without scoring or fetching rows (the chip editor's "Show N sites").
 export async function previewCount(project, spec, { hidePassed } = {}) {
-  const { where, params } = previewWhere(project, spec, { hidePassed });
-  const row = await one(`SELECT count(*)::int AS n FROM candidates c
+  const { where, params, joinsSql } = previewWhere(project, spec, { hidePassed });
+  const row = await one(`SELECT count(*)::int AS n FROM candidates c ${joinsSql}
     LEFT JOIN project_properties r ON r.property_uid = c.property_uid AND r.project_id = ${Number(project.id)}
     WHERE ${where.join(' AND ')}`, params);
   return row.n;
@@ -114,8 +124,8 @@ export async function previewCount(project, spec, { hidePassed } = {}) {
 
 // The largest site a draft spec would show: one real row to put beside the count. Not scored.
 export async function previewLargest(project, spec) {
-  const { where, params } = previewWhere(project, spec);
-  return (await one(`SELECT c.pin, c.address, c.acres, c.zoning, c.city, c.postal_city FROM candidates c
+  const { where, params, joinsSql } = previewWhere(project, spec);
+  return (await one(`SELECT c.pin, c.address, c.acres, c.zoning, c.city, c.postal_city FROM candidates c ${joinsSql}
     LEFT JOIN project_properties r ON r.property_uid = c.property_uid AND r.project_id = ${Number(project.id)}
     WHERE ${where.join(' AND ')} ORDER BY c.acres DESC NULLS LAST, c.pin LIMIT 1`, params)) ?? null;
 }
@@ -123,14 +133,15 @@ export async function previewLargest(project, spec) {
 function previewWhere(project, spec, { hidePassed } = {}) {
   const { spec: s, errors } = normalizeSpec(spec);
   if (errors.length) throw Object.assign(new Error(errors.join(' ')), { status: 400 });
-  const k = compileSpec(s);
+  const z = zoningSqlFor(projectUseInfo(s));
+  const k = compileSpec(s, { verdictExpr: z.verdictExpr });
   const where = ['c.excluded IS NULL', ...k.where];
-  const params = [...k.whereParams];
+  const params = [...z.joinParams, ...k.whereParams];
   // A draft that names its own towns is counted by them; otherwise the project's areas apply.
   const scope = s.requirements.some((r) => r.field === 'area') ? null : areaFilter(project.areas);
   if (scope) { where.push(scope.sql); params.push(...scope.params); }
   if (hidePassed) where.push("COALESCE(r.status, 'new') <> 'rejected'");
-  return { where, params };
+  return { where, params, joinsSql: z.joinsSql };
 }
 
 export async function projectHistory(id) {
@@ -175,21 +186,23 @@ export async function reviewParcel(project, pin, { status, notes }, user) {
 // Saved properties across an organization's projects (the home page), newest first.
 export async function orgSaved(orgUid, limit = 200) {
   return all(`SELECT pp.pp_uid, pp.property_uid, pp.status, pp.notes, pp.saved_at, pp.updated_at, pp.project_id, p.name AS project_name,
-      c.pin, c.address, c.address_near, c.county_fips, c.city, c.postal_city, c.acres, c.zoning, c.zone_kind, c.sports_verdict, c.tags
+      c.pin, c.address, c.address_near, c.county_fips, c.city, c.postal_city, c.acres, c.zoning, c.zone_kind, c.tags
     FROM project_properties pp JOIN projects p ON p.id = pp.project_id JOIN candidates c ON c.property_uid = pp.property_uid
     WHERE pp.org_uid = ? AND pp.saved AND NOT p.archived ORDER BY pp.saved_at DESC NULLS LAST LIMIT ${Number(limit)}`, [orgUid]);
 }
 
 // ---------- Candidates scored for a project ----------
-const LIST_COLS = `c.pin, c.property_uid, c.address, c.address_near, c.county_fips, c.city, c.postal_city, c.acres, c.zoning, c.zone_kind, c.sports_verdict, c.present_use,
-  c.years_held, c.signals, c.hh200k_10mi, c.hh_income_10mi, c.share200k_10mi, c.land_value, c.lat, c.lng, c.tags, c.businesses, c.owner_type,
+const LIST_COLS = `c.pin, c.property_uid, c.address, c.address_near, c.county_fips, c.city, c.postal_city, c.acres, c.zoning, c.zone_name, c.zone_kind, c.present_use, c.current_use,
+  c.years_held, c.signals, c.hh200k_10mi, c.hh_income_10mi, c.share200k_10mi, c.land_value, c.impr_value, c.lat, c.lng, c.tags, c.businesses, c.owner_name, c.owner_type,
   c.out_of_state, c.absentee`;
 
 // filters: ad-hoc narrowing from the map/list (not saved to the project).
 // With search text (filters.area) the project's requirements don't filter: the search finds any parcel,
 // and each one the requirements would hide comes back with hiddenBecause (plain reasons) and hiddenFields.
 export async function projectCandidates(project, filters = {}) {
-  const k = compileSpec(project.spec);
+  const useInfo = projectUseInfo(project.spec);
+  const z = zoningSqlFor(useInfo);
+  const k = compileSpec(project.spec, { verdictExpr: z.verdictExpr });
   const searching = Boolean(String(filters.area ?? '').trim());
   const where = ['c.excluded IS NULL', ...(searching ? [] : k.where)];
   const params = searching ? [] : [...k.whereParams];
@@ -200,7 +213,7 @@ export async function projectCandidates(project, filters = {}) {
   if (scope) add(scope.sql, ...scope.params);
   if (filters.minAcres) add('c.acres >= ?', Number(filters.minAcres));
   if (filters.maxAcres) add('c.acres <= ?', Number(filters.maxAcres));
-  if (filters.verdict) add('c.sports_verdict = ANY(?)', String(filters.verdict).split(','));
+  if (filters.verdict) add(`${z.verdictExpr} = ANY(?)`, String(filters.verdict).split(','));
   // Search box: address, parcel number (dashes optional) or town.
   if (searching) {
     const q = `%${String(filters.area).trim()}%`, digits = String(filters.area).replace(/\D/g, '');
@@ -215,13 +228,13 @@ export async function projectCandidates(project, filters = {}) {
   if (filters.tag) add('c.tags LIKE ?', `%"${String(filters.tag).replace(/[^a-z-]/g, '')}"%`);
   if (filters.notTag) add("COALESCE(c.tags, '') NOT LIKE ?", `%"${String(filters.notTag).replace(/[^a-z-]/g, '')}"%`);
 
-  const inner = `SELECT ${LIST_COLS}, COALESCE(r.status, 'new') AS status, COALESCE(r.saved, false) AS saved, ${k.scoreSelect}
-    FROM candidates c LEFT JOIN project_properties r ON r.property_uid = c.property_uid AND r.project_id = ${Number(project.id)}
+  const inner = `SELECT ${LIST_COLS}, ${z.listSelect}, COALESCE(r.status, 'new') AS status, COALESCE(r.saved, false) AS saved, ${k.scoreSelect}
+    FROM candidates c ${z.joinsSql} LEFT JOIN project_properties r ON r.property_uid = c.property_uid AND r.project_id = ${Number(project.id)}
     WHERE ${where.join(' AND ')}`;
   const sql = `SELECT *, ${k.scoreExpr} AS score FROM (${inner}) s`;
   const minScore = Number(filters.minScore) || 0;
   const limit = Math.min(Number(filters.limit) || 3000, 10000);
-  const allParams = [...k.scoreParams, ...params];
+  const allParams = [...k.scoreParams, ...z.joinParams, ...params];
   const rows = await all(`SELECT * FROM (${sql}) t WHERE score >= ${minScore} ORDER BY score DESC, acres DESC LIMIT ${limit}`, allParams);
   const total = (await one(`SELECT count(*)::int AS n FROM (${sql}) t WHERE score >= ${minScore}`, allParams)).n;
   // Areas of the project that Paydirt holds no parcels for (e.g. a town in a county that isn't loaded): the map
@@ -249,7 +262,7 @@ export async function projectCandidates(project, filters = {}) {
   }
   return {
     type: 'FeatureCollection', total, uncovered,
-    project: { id: project.id, name: project.name, version: project.spec_version },
+    project: { id: project.id, name: project.name, version: project.spec_version, use: { key: useInfo.key, label: useInfo.label, phrase: useInfo.phrase } },
     subscores: k.subscores,
     features: rows.filter((r) => r.lat != null).map((row) => {
       const { lat, lng, signals, tags, businesses, ...p } = row;
@@ -264,13 +277,16 @@ export async function projectCandidates(project, filters = {}) {
 }
 
 export async function projectCandidate(project, pin) {
-  const k = compileSpec(project.spec);
+  const useInfo = projectUseInfo(project.spec);
+  const z = zoningSqlFor(useInfo);
+  const k = compileSpec(project.spec, { verdictExpr: z.verdictExpr });
   const sql = `SELECT *, ${k.scoreExpr} AS score FROM (
-    SELECT c.*, COALESCE(r.status, 'new') AS status, COALESCE(r.notes, '') AS notes, COALESCE(r.saved, false) AS saved, r.pp_uid,
+    SELECT c.*, ${z.detailSelect}, COALESCE(r.status, 'new') AS status, COALESCE(r.notes, '') AS notes, COALESCE(r.saved, false) AS saved, r.pp_uid,
       r.saved_at, r.updated_by AS reviewed_by, r.updated_at AS reviewed_at, ${k.scoreSelect}
-    FROM candidates c LEFT JOIN project_properties r ON r.property_uid = c.property_uid AND r.project_id = ${Number(project.id)} WHERE c.pin = ?) s`;
-  const c = await one(sql, [...k.scoreParams, pin]);
-  if (!c) return null;
+    FROM candidates c ${z.joinsSql} LEFT JOIN project_properties r ON r.property_uid = c.property_uid AND r.project_id = ${Number(project.id)} WHERE c.pin = ?) s`;
+  const raw = await one(sql, [...k.scoreParams, ...z.joinParams, pin]);
+  if (!raw) return null;
+  const c = hydrateZoningDetail(raw, useInfo);
   const fails = c.excluded ? [{ field: 'excluded', reason: c.excluded }] : failedChecks(project.spec, c);
   if (!c.excluded && !inAreas(project.areas, c)) fails.unshift({ field: 'area', reason: `Where: not in ${project.areas.map(areaLabel).join(', ')}` });
   return {

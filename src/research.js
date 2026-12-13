@@ -17,6 +17,7 @@ export const RESEARCH_CREDITS = Number(process.env.RESEARCH_CREDITS ?? 1);
 const BLOCKED = ['spokeo.com', 'neighborwho.com', 'clustrmaps.com', 'whitepages.com', 'fastpeoplesearch.com', 'truepeoplesearch.com',
   'beenverified.com', 'radaris.com', 'intelius.com', 'peoplefinders.com', 'mylife.com', 'instantcheckmate.com', 'truthfinder.com', 'peekyou.com'];
 const CATEGORIES = ['Listing', 'Permits', 'Land use', 'News', 'Business', 'Environment', 'Other'];
+const STATE_NAMES = { WA: 'Washington', TX: 'Texas', NC: 'North Carolina' };
 
 let client = null;
 const claude = () => (client ??= new Anthropic());
@@ -80,6 +81,8 @@ export async function researchParcel(user, c) {
   const spent = await totalSpend();
   if (spent + 0.5 > MAX_SPEND) throw Object.assign(new Error('This is paused for now: Paydirt has reached its own data budget. Tell us with the Feedback button and we\'ll raise it.'), { status: 402 });
 
+  const stateCode = countyOf(c.county_fips ?? '53033')?.state ?? 'WA';
+  const region = STATE_NAMES[stateCode] ?? stateCode;
   const callId = (await one('INSERT INTO api_calls (endpoint, request_json) VALUES (?, ?) RETURNING id', ['claude/research', JSON.stringify({ model: MODEL, pin: c.pin })])).id;
   const messages = [{ role: 'user', content: describe(c) }];
   let res, cost = 0, searches = 0;
@@ -92,7 +95,7 @@ export async function researchParcel(user, c) {
         output_config: { effort: 'medium' },
         system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
         // The basic search tool: every claim comes back with a citation. (The filtering variant ran results through code and lost them.)
-        tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 8, blocked_domains: BLOCKED, user_location: { type: 'approximate', country: 'US', region: 'Washington' } }],
+        tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 8, blocked_domains: BLOCKED, user_location: { type: 'approximate', country: 'US', region } }],
         messages,
       });
       const u = res.usage ?? {};

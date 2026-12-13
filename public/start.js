@@ -9,47 +9,48 @@
   // What can rank sites, and the reason saved with each. Ranking is changed on the map, not here.
   const RANKS = [
     ['vacancy', 'Less to demolish and fewer people to displace.'],
-    ['zoning.sports_facility', 'A building permit beats a hearing.'],
+    ['zoning', 'A building permit beats a hearing.'],
     ['zone_kind', 'Residential, business, industrial, rural: the kinds this type of project usually goes in.'],
     ['acres', 'Sites in the size range you set rank above near misses.'],
     ['land_value_per_acre', 'A rough guide to price; it is not an asking price.'],
     ['hh200k_10mi', 'For projects that depend on nearby households with money to spend.'],
     ['owner_signals', 'Long-held, inherited or absentee-owned land. Off-market outreach.'],
   ];
-  // What people build. Nothing is picked for you; "sports" is the one use with zoning answers so far.
+  // What people build. Every development type is a first-class citizen.
   const USES = [
-    ['multifamily', 'Multifamily housing', 'multifamily housing'],
-    ['homes', 'Single-family homes or a subdivision', 'single-family homes'],
-    ['hotel', 'Hotel or lodging', 'a hotel'],
-    ['retail', 'Retail, a plaza or a shopping center', 'a retail center'],
-    ['commercial', 'Office or commercial space', 'commercial space'],
-    ['mixed', 'Mixed-use (housing over shops)', 'a mixed-use building'],
-    ['industrial', 'Industrial or warehouse', 'a warehouse'],
-    ['storage', 'Self-storage', 'self-storage'],
-    ['gas', 'Gas station or convenience store', 'a gas station'],
-    ['garage', 'Parking garage or lot', 'a parking garage'],
-    ['sports', 'Sports facility', 'a sports facility'],
-    ['farm', 'Farm or agricultural use', 'a farm'],
-    ['other', 'Something else…', ''],
+    ['multifamily', 'Multifamily housing', 'multifamily housing', true],
+    ['homes', 'Single-family homes or a subdivision', 'single-family homes', true],
+    ['hotel', 'Hotel or lodging', 'a hotel', false],
+    ['retail', 'Retail, a plaza or a shopping center', 'a retail center', true],
+    ['commercial', 'Office or commercial space', 'commercial space', true],
+    ['mixed', 'Mixed-use (housing over shops)', 'a mixed-use building', true],
+    ['industrial', 'Industrial or warehouse', 'a warehouse', true],
+    ['storage', 'Self-storage', 'self-storage', false],
+    ['gas', 'Gas station or convenience store', 'a gas station', false],
+    ['garage', 'Parking garage or lot', 'a parking garage', false],
+    ['sports_facility', 'Sports facility', 'a sports facility', false],
+    ['farm', 'Farm or agricultural use', 'a farm', true],
+    ['other', 'Something else…', '', false],
   ];
   const USE_NOTE = {
-    sports: 'Paydirt has zoning answers for this use in King County and its larger cities, and can read other places’ codes on request.',
-    rest: 'Paydirt will find and rank the land. Zoning answers for this use are not read yet; each site shows its zone so you can check.',
+    atlas: 'Where zoning rules or the WA Zoning Atlas cover your area, Paydirt checks zoning alignment automatically. Unread towns stay visible so nothing is dropped.',
+    rest: 'Where zoning rules are on record for this use (or land is unzoned outside Texas cities), Paydirt checks alignment automatically. For unread towns, open any site to read its code.',
   };
   // Kinds of zone (the same keys as src/zoneKind.js), and the kinds each project type usually goes in.
   const KINDS = ['residential', 'commercial', 'mixed', 'industrial', 'rural', 'resource'];
   const KIND_NAME = { residential: 'Residential', commercial: 'Business or commercial', mixed: 'Mixed use', industrial: 'Industrial', rural: 'Rural', resource: 'Farm, forest or mining' };
   const USE_KINDS = { multifamily: ['residential', 'mixed'], homes: ['residential'], hotel: ['commercial', 'mixed'], retail: ['commercial', 'mixed'], commercial: ['commercial', 'mixed'],
-    mixed: ['mixed', 'commercial'], industrial: ['industrial'], storage: ['commercial', 'industrial'], gas: ['commercial'], garage: ['commercial', 'mixed'], farm: ['rural', 'resource'] };
+    mixed: ['mixed', 'commercial'], industrial: ['industrial'], storage: ['commercial', 'industrial'], gas: ['commercial'], garage: ['commercial', 'mixed'], sports_facility: ['commercial', 'rural'], farm: ['rural', 'resource'] };
   const INCOMES = [50, 75, 100, 125, 150, 200]; // thousands of dollars: the levels the Census counts allow
   const st = { open: null, extraPending: [], unsupported: [], kinds: new Set(), income: 100, use: '', useText: '', brief: '', places: [], min: '', max: '',
-    vacant: false, zoning: 'any', juris: 'any', rank: new Set(['vacancy']), extraReqs: [], extraPrefs: [], name: '' };
+    vacant: false, zoning: 'any', juris: 'any', rank: new Set(['vacancy', 'zoning']), extraReqs: [], extraPrefs: [], name: '' };
   let seq = 0;
 
   const say = (t, err) => { $('sumMsg').className = err ? 'msg err' : 'msg'; $('sumMsg').textContent = t ?? ''; };
   const n = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
-  const useLabel = () => (st.use === 'other' ? st.useText.trim() : USES.find((u) => u[0] === st.use)?.[2]) || '';
-  const useNote = () => (!st.use ? '' : st.use === 'sports' ? USE_NOTE.sports : USE_NOTE.rest);
+  const useRow = () => USES.find((u) => u[0] === st.use);
+  const useLabel = () => (st.use === 'other' ? st.useText.trim() : useRow()?.[2]) || '';
+  const useNote = () => (!st.use ? '' : useRow()?.[3] ? USE_NOTE.atlas : USE_NOTE.rest);
   const areas = () => st.places.filter((p) => p.fips).map((p) => ({ county_fips: p.fips, place: p.whole ? null : p.place }));
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const list = (v) => (Array.isArray(v) ? v : [v]);
@@ -60,15 +61,16 @@
     const req = [...st.extraReqs], pref = [...st.extraPrefs];
     if (n(st.min) != null || n(st.max) != null) req.push({ field: 'acres', value: [n(st.min), n(st.max)], why: 'Size you chose when setting up the project.' });
     if (st.vacant) req.push({ field: 'vacant', value: true, why: 'Vacant land only.' });
-    if (st.use === 'sports' && st.zoning !== 'any') req.push({ field: 'zoning.sports_facility', value: st.zoning === 'outright' ? ['permitted'] : ['permitted', 'conditional', 'unknown'], why: st.zoning === 'outright' ? 'Zoning must allow it outright.' : 'Zoning must allow it, or not be ruled out yet.' });
+    if (st.zoning !== 'any') req.push({ field: 'zoning', value: st.zoning === 'outright' ? ['permitted'] : ['permitted', 'conditional', 'unknown'], why: st.zoning === 'outright' ? 'Zoning must allow it outright.' : 'Zoning must allow it, or not be ruled out yet.' });
     if (st.juris !== 'any') req.push({ field: 'jurisdiction', value: [st.juris], why: st.juris === 'city' ? 'Inside a city only.' : 'Unincorporated county land only.' });
     if (withAreas && st.places.length) req.push({ field: 'area', value: st.places.map((p) => p.asked), why: 'Places you chose when setting up the project.' });
-    const picks = [...st.rank].filter((f) => (f !== 'zoning.sports_facility' || st.use === 'sports') && (f !== 'zone_kind' || (st.use !== 'sports' && st.kinds.size)));
+    const picks = [...st.rank].filter((f) => f !== 'zone_kind' || st.kinds.size);
     const kindPoints = () => ({ points: Object.fromEntries([...KINDS.map((k) => [k, st.kinds.has(k) ? 100 : 0]), ['unknown', 50]]) });
     for (const f of picks) pref.push({ field: f, weight: Math.round(100 / picks.length), ...(f === 'acres' && n(st.min) != null ? { params: { min: n(st.min), max: n(st.max) ?? 1000 } } : {}), ...(f === 'hh200k_10mi' ? { params: { income: st.income } } : {}), ...(f === 'zone_kind' ? { params: kindPoints() } : {}), why: RANKS.find((r) => r[0] === f)[1] });
-    const pending = [...(st.use && st.use !== 'sports' && useLabel() ? [{ key: 'other_use_zoning', value: `zoning that allows ${useLabel()}` }] : []), ...st.extraPending];
-    // The type is saved so Developer Sentiment can pick the reading for it; a typed-in use has no key.
-    const uses = st.use && st.use !== 'other' ? { uses: [{ use: st.use === 'sports' ? 'sports_facility' : st.use, role: 'primary' }] } : {};
+    const pending = [...st.extraPending];
+    const uses = st.use === 'other' && st.useText.trim()
+      ? { uses: [{ use: 'custom', label: st.useText.trim(), role: 'primary' }] }
+      : st.use && st.use !== 'other' ? { uses: [{ use: st.use, role: 'primary' }] } : {};
     return { ...uses, requirements: req, preferences: pref, pending };
   }
 
@@ -88,7 +90,7 @@
   const CLAUSES = {
     juris: { add: 'city or county land', on: () => st.juris !== 'any', text: () => (st.juris === 'city' ? 'inside a city' : 'on unincorporated county land'), start: () => { st.juris = 'city'; }, drop: () => { st.juris = 'any'; } },
     vacant: { add: 'vacant land only', on: () => st.vacant, text: () => 'vacant land only', start: () => { st.vacant = true; }, drop: () => { st.vacant = false; } },
-    zoning: { add: 'zoning that allows it', only: () => st.use === 'sports', on: () => st.zoning !== 'any', text: () => (st.zoning === 'outright' ? 'where zoning allows it outright' : 'where zoning does not rule it out'), start: () => { st.zoning = 'allowed'; }, drop: () => { st.zoning = 'any'; } },
+    zoning: { add: 'zoning that allows it', on: () => st.zoning !== 'any', text: () => (st.zoning === 'outright' ? 'where zoning allows it outright' : 'where zoning does not rule it out'), start: () => { st.zoning = 'allowed'; }, drop: () => { st.zoning = 'any'; } },
     income: { add: 'household income nearby', on: () => st.rank.has('hh200k_10mi'), text: () => `favoring households earning $${st.income}k or more nearby`, start: () => { st.rank.add('hh200k_10mi'); }, drop: () => { st.rank.delete('hh200k_10mi'); } },
   };
   const clauseKeys = () => Object.keys(CLAUSES).filter((k) => !CLAUSES[k].only || CLAUSES[k].only());
@@ -172,7 +174,7 @@
       // Start from the kinds of zone this type usually goes in, ranked by default (it never hides a site).
       st.kinds = new Set(USE_KINDS[st.use] ?? []);
       if (st.kinds.size) st.rank.add('zone_kind'); else st.rank.delete('zone_kind');
-      if (st.use !== 'sports') st.zoning = 'any';
+      if (st.use) st.rank.add('zoning');
       say(''); paint();
       if (st.use === 'other') $('useText').focus();
     } else if (t.name === 'juris') { st.juris = t.value; paintSentence(); count(); }
@@ -228,21 +230,22 @@
       const d = await api('/api/drafts/from-text', { method: 'POST', body: { text } });
       const reqs = d.spec.requirements, prefs = d.spec.preferences;
       const req = Object.fromEntries(reqs.map((r) => [r.field, r.value]));
-      const OWN = ['acres', 'vacant', 'zoning.sports_facility', 'jurisdiction', 'area'];
+      const OWN = ['acres', 'vacant', 'zoning', 'zoning.sports_facility', 'jurisdiction', 'area'];
       st.extraReqs = reqs.filter((r) => !OWN.includes(r.field));
       st.extraPrefs = [];
       st.rank = new Set(prefs.map((p) => p.field).filter((f) => RANKS.some((r) => r[0] === f)));
       const inc = prefs.find((p) => p.field === 'hh200k_10mi')?.params?.income;
       if (INCOMES.includes(inc)) st.income = inc;
       const other = (d.spec.pending ?? []).find((x) => x.key === 'other_use_zoning');
-      st.use = d.use === 'sports_facility' ? 'sports' : USES.some((u) => u[0] === d.use) ? d.use : (d.useText || other) ? 'other' : '';
+      st.use = USES.some((u) => u[0] === d.use) ? d.use : (d.useText || other) ? 'other' : '';
       st.useText = st.use === 'other' ? (d.useText || other.value.replace(/^zoning that allows /i, '')) : '';
       const pts = prefs.find((p) => p.field === 'zone_kind')?.params?.points ?? {};
       const kinds = KINDS.filter((k) => pts[k] > 0);
       st.kinds = new Set(kinds.length ? kinds : USE_KINDS[st.use] ?? []);
       st.min = req.acres?.[0] ?? ''; st.max = req.acres?.[1] ?? '';
       st.vacant = req.vacant === true;
-      st.zoning = !req['zoning.sports_facility'] ? 'any' : req['zoning.sports_facility'].length === 1 ? 'outright' : 'allowed';
+      const zReq = req.zoning ?? req['zoning.sports_facility'];
+      st.zoning = !zReq ? 'any' : zReq.length === 1 ? 'outright' : 'allowed';
       st.juris = req.jurisdiction?.length === 1 ? req.jurisdiction[0] : 'any';
       st.name = d.name; st.open = null;
       st.extraPending = (d.spec.pending ?? []).filter((x) => x.key !== 'other_use_zoning');

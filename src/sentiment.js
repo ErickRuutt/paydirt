@@ -2,6 +2,7 @@ import { all, one } from './db.js';
 import { httpError } from './mireye.js';
 import { countyOf } from './counties.js';
 import { jurisdictionKey } from './zoneLayers.js';
+import { USE_PHRASES, projectUseInfo } from './uses.js';
 
 // Developer Sentiment: how a town has treated development, by development type. Readings are shared by every
 // organization and are not part of site ranking. Durations are worked out from stored dates, never stored.
@@ -107,22 +108,13 @@ export function standsSummary(stands) {
 // ---------- Inside a project and a site report ----------
 // Which reading applies is chosen by the project's development type and the town a site sits in; nothing is linked by hand.
 
-// The wizard's project types (public/start.js USES), as they read in a sentence.
-const USE_NAMES = { multifamily: 'multifamily housing', homes: 'single-family homes', hotel: 'a hotel', retail: 'a retail center', commercial: 'commercial space',
-  mixed: 'a mixed-use building', industrial: 'a warehouse', storage: 'self-storage', gas: 'a gas station', garage: 'a parking garage', sports_facility: 'a sports facility', farm: 'a farm' };
 const SUB_NAMES = { market_rate: 'market-rate', income_restricted: 'income-restricted', supportive: 'supportive', senior: 'senior' };
 const titleCase = (s) => String(s ?? '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
-// A project's development type. Projects made before the type was saved carry the default (sports) plus a note
-// naming the real use, so that note wins; a use typed in by hand has no key and matches no reading.
+// A project's development type from the shared use catalog. Custom uses have no catalog key and match no reading.
 export function projectUse(spec) {
-  const noted = (spec.pending ?? []).find((x) => x.key === 'other_use_zoning')?.value?.replace(/^zoning that allows /i, '');
-  const saved = spec.uses?.[0]?.use ?? null;
-  if (noted && (!saved || saved === 'sports_facility')) {
-    const key = Object.keys(USE_NAMES).find((k) => USE_NAMES[k] === noted) ?? null;
-    return { key, label: noted };
-  }
-  return { key: saved, label: USE_NAMES[saved] ?? String(saved ?? 'your use').replace(/_/g, ' ') };
+  const u = projectUseInfo(spec);
+  return { key: u.isCustom ? null : u.key, label: u.phrase };
 }
 
 export const townName = (fips, city) => (city ? titleCase(city) : `Unincorporated ${countyOf(fips)?.name ?? 'county'}`);
@@ -185,7 +177,7 @@ export async function sentimentFindings(project, c) {
   if (t?.ds_status !== 'ready') return LABELS.map(([k, l, who]) => none(k, l, `Paydirt has not read ${town.name}'s record yet.`, who === 'council' ? `Read ${town.name}'s council minutes for votes on similar projects, or ask Paydirt to with the Feedback button.` : null));
   const readings = t.readings.filter((r) => r.use === use.key);
   if (!readings.length) {
-    const has = [...new Set(t.readings.map((r) => (USE_NAMES[r.use] ?? r.use).replace(/^an? /, '')))].join(' and ');
+    const has = [...new Set(t.readings.map((r) => (USE_PHRASES[r.use] ?? r.use).replace(/^an? /, '')))].join(' and ');
     return LABELS.map(([k, l, who]) => none(k, l, `${town.name} has been read, but not for ${use.label}.${has ? ` It has readings for ${has}.` : ''}`, who === 'council' ? `Open ${town.name}'s Developer Sentiment page to see how it treated other kinds of development.` : null));
   }
   const here = (await all('SELECT name, address, outcome FROM ds_cases WHERE jurisdiction_id = ? AND address IS NOT NULL', [id])).filter((x) => sameAddress(x.address, c.address));

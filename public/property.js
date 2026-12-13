@@ -93,7 +93,11 @@ window.paydirtProperty = (() => {
   }
 
   function render(c, project, catalog) {
-    const v = VERDICT[c.sports_verdict] ?? VERDICT.unknown;
+    const verdict = c.zoning_verdict ?? 'unknown', basis = c.zoning_verdict_basis ?? 'unknown';
+    const likely = (basis === 'atlas' || basis === 'read') && verdict !== 'unknown';
+    const v = VERDICT[verdict] ?? VERDICT.unknown;
+    const usePhrase = c.projectUse?.phrase ?? 'your use';
+    const zoneNote = c.zoning_verdict_note || (c.zoning ? `Paydirt hasn't read this place's rules for ${usePhrase} yet.` : 'No zone on record yet.');
     const landPerAc = c.land_value && c.acres ? c.land_value / c.acres : null;
     const el = dlg.querySelector('#pmDetail');
     el.innerHTML = `
@@ -105,9 +109,9 @@ window.paydirtProperty = (() => {
         <dl><dt>Owner type</dt><dd>${esc(OWNER_TEXT[c.owner_type] ?? 'Unknown')}</dd><dt>Building value</dt><dd>${c.impr_value != null && c.acres ? `${usd(c.impr_value / c.acres)} per acre` : '—'}</dd></dl>
         ${c.businesses?.length ? `<div class="biz" data-taper="5">${c.businesses.map((b) => `<div class="bizRow"><span><b>${esc(b.label)}</b> <span class="muted">${esc(b.kind ?? '')}</span></span><span class="pill ${b.status === 'closing' ? 'review' : b.status === 'anchor' ? 'fail' : ''}">${b.status === 'anchor' ? 'Anchor' : b.status === 'closing' ? 'Closing' : 'Open'}</span></div>`).join('')}</div>` : ''}
       </section>
-      <section><h2>Zoning <span class="pill ${v[0]}">${v[1]}</span></h2>
-        <dl><dt>Zone</dt><dd>${c.zoning_basis === 'state-law' ? 'None (outside city limits)' : `${esc(c.zoning || '—')}${c.zone_name && c.zone_name !== c.zoning ? ` · ${esc(c.zone_name)}` : ''}`}</dd></dl>
-        <p class="small" data-taper="3">${esc(c.sports_note ?? '')}</p><div id="pmAtlas"></div></section>
+      <section><h2>Zoning for ${esc(usePhrase)} <span class="pill ${v[0]}">${v[1]}${likely ? ' · Likely' : ''}</span></h2>
+        <dl><dt>Zone</dt><dd>${basis === 'state-law' ? 'None (outside city limits)' : `${esc(c.zoning || '—')}${c.zone_name && c.zone_name !== c.zoning ? ` · ${esc(c.zone_name)}` : ''}`}</dd></dl>
+        <p class="small" data-taper="3">${esc(zoneNote)}</p><div id="pmAtlas"></div></section>
       <section><h2>Owner</h2>
         <div data-taper="2">${(c.signals ?? []).map((s) => `<span class="chip">${esc(s)}</span>`).join('') || '<span class="muted">No owner signals.</span>'}</div>
         <dl><dt>Tax bill mailed to</dt><dd>${esc(c.mail_city_state || '—')}</dd></dl>

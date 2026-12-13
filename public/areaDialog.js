@@ -40,8 +40,15 @@ window.paydirtAreas = (() => {
   }
 
   // The project's use, in words, for zoning requests.
-  const useOf = (p) => (p.spec.pending ?? []).find((x) => x.key === 'other_use_zoning')?.value?.replace(/^zoning that allows /i, '')
-    ?? ([...p.spec.requirements, ...p.spec.preferences].some((x) => x.field === 'zoning.sports_facility') ? 'a sports facility' : p.name);
+  const USE_PHRASE = { multifamily: 'multifamily housing', homes: 'single-family homes', hotel: 'a hotel', retail: 'a retail center', commercial: 'commercial space',
+    mixed: 'a mixed-use building', industrial: 'a warehouse', storage: 'self-storage', gas: 'a gas station', garage: 'a parking garage', sports_facility: 'a sports facility', farm: 'a farm' };
+  const useOf = (p) => {
+    const u = p.spec?.uses?.[0];
+    if (u?.use === 'custom' && u.label) return u.label;
+    if (u?.use && USE_PHRASE[u.use]) return USE_PHRASE[u.use];
+    const noted = (p.spec?.pending ?? []).find((x) => x.key === 'other_use_zoning')?.value?.replace(/^zoning that allows /i, '');
+    return noted || p.name;
+  };
   // Parcel size comes from the project's own size criterion; it can be changed under "Parcel size".
   function defaultSize(p, sizes) {
     const must = p.spec.requirements.find((r) => r.field === 'acres')?.value?.[0];

@@ -3,181 +3,195 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Paydirt</title>
+<title>Paydirt · Land Sourcing &amp; Site Dossiers</title>
 <link rel="icon" href="brand/simple.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="styles.css">
-<script>/* Apply the saved theme before first paint to avoid a flash. */ try { const t = localStorage.getItem('paydirt.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* storage blocked */ }</script>
+<script>
+try {
+  const t = localStorage.getItem('paydirt.theme');
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+} catch { /* storage blocked */ }
+</script>
 </head>
-<body class="page shell">
-<nav class="sidenav" aria-label="Main">
-  <a href="index.html" class="wordmark" title="Your projects">Pay<span>dirt</span></a>
-  <div class="navLinks"><a href="index.html" aria-current="page">Projects</a><a href="map.html" id="navMap">Map</a><a href="project.html" id="navSaved">Saved</a><a href="areas.html">Areas</a><a href="sentiment.html">Sentiment</a></div>
-  <div class="navFoot">
-    <button type="button" id="feedbackBtn" class="feedbackBtn">Feedback</button>
-    <a href="changelog.html" class="changeLink">What’s new</a>
-    <span id="orgName" class="lblish"></span>
-    <div class="themeSwitch" role="group" aria-label="Theme"><button type="button" data-theme-set="system" aria-pressed="true">Auto</button><button type="button" data-theme-set="light" aria-pressed="false">Light</button><button type="button" data-theme-set="dark" aria-pressed="false">Dark</button></div>
-    <div id="userButton"></div>
-  </div>
-</nav>
+<body>
+<div class="app" id="app">
+  <!-- Left Navigation Rail -->
+  <aside class="rail" aria-label="Main navigation">
+    <div class="rail-brand">
+      <a href="#map" class="brand-link" id="brandHome" title="Paydirt">
+        <img src="brand/simple.svg" alt="" class="brand-mark">
+        <span class="brand-text" style="color:var(--rail-fg)">Pay<span>dirt</span></span>
+      </a>
+      <button type="button" class="rail-toggle" id="railToggle" title="Collapse sidebar" aria-label="Toggle sidebar">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12.5 5L7.5 10l5 5"/></svg>
+      </button>
+    </div>
 
-<aside class="projBar" aria-label="Your projects">
-  <div class="projBarHead"><span class="lbl">Projects</span><span id="projCount" class="lblish"></span></div>
-  <button type="button" class="projPick" id="newPick" data-pick="new"><span class="t">+ New project</span></button>
-  <ul id="projNav" class="projNav"><li class="muted small">Loading…</li></ul>
-</aside>
+    <button type="button" class="rail-new-btn" id="newProjBtn" title="New project">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="16" height="16"><path d="M10 4v12M4 10h12"/></svg>
+      <span class="rail-label">New project</span>
+    </button>
 
-<div class="shellMain">
-  <div class="tabs shellTabs" id="tabsProj">
-    <button type="button" aria-selected="true">Overview</button>
-    <a id="tabMap" href="map.html">Map</a>
-    <a id="tabSaved" href="project.html">Saved</a>
-  </div>
-  <main class="shellBody">
-    <section class="block" id="projView">
-      <div id="projects"></div>
+    <div class="rail-section-label">Projects</div>
+    <div class="rail-projects" id="railProjects" aria-label="Your projects"></div>
+
+    <div class="rail-sep"></div>
+    <nav class="rail-nav" aria-label="Workspace views">
+      <button type="button" class="rail-item" data-nav="areas" title="Areas & Coverage">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 5l5-2 4 2 5-2v12l-5 2-4-2-5 2V5z"/><path d="M8 3v12M12 5v12"/></svg>
+        <span class="rail-label">Areas</span>
+      </button>
+      <button type="button" class="rail-item" data-nav="sentiment" title="Developer Sentiment">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 16h14M5 16V9M10 16V4M15 16v-5"/></svg>
+        <span class="rail-label">Sentiment</span>
+      </button>
+      <button type="button" class="rail-item" data-nav="changelog" title="What's new">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 3l2 4.5L17 8l-3.5 3.5.8 5L10 14l-4.3 2.5.8-5L3 8l5-.5L10 3z"/></svg>
+        <span class="rail-label">What’s new</span>
+      </button>
+      <button type="button" class="rail-item" id="feedbackNavBtn" title="Send feedback">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 5h12a1 1 0 011 1v7a1 1 0 01-1 1H8l-4 3v-3H4a1 1 0 01-1-1V6a1 1 0 011-1z"/></svg>
+        <span class="rail-label">Feedback</span>
+      </button>
+    </nav>
+
+    <div class="rail-foot">
+      <div class="rail-theme" role="group" aria-label="Theme">
+        <button type="button" data-theme-set="system" aria-pressed="true">Auto</button>
+        <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+        <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+      </div>
+      <div class="rail-user-row">
+        <span class="rail-org" id="railOrg"></span>
+        <div id="userButton"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace Stage -->
+  <div class="stage">
+    <!-- Project Topbar (visible on Map, Table, Saved views) -->
+    <header class="topbar" id="projectBar" hidden>
+      <div class="topbar-row1">
+        <div class="proj-switcher menu-wrap">
+          <button type="button" class="proj-title-btn" id="projMenuBtn" aria-haspopup="menu" aria-expanded="false">
+            <span class="proj-title-text" id="topProjName">Loading…</span>
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8l4 4 4-4"/></svg>
+          </button>
+          <span class="proj-use-tag" id="topProjUse" hidden></span>
+          <div class="menu-pop" id="projMenu" role="menu" hidden>
+            <button type="button" role="menuitem" data-proj-act="rename">Rename project</button>
+            <button type="button" role="menuitem" data-proj-act="areas">Where to search…</button>
+            <button type="button" role="menuitem" data-proj-act="revise">Revise from a brief (AI)</button>
+            <button type="button" role="menuitem" data-proj-act="interview">New project by interview (AI)</button>
+            <button type="button" role="menuitem" data-proj-act="history">Criteria history</button>
+            <button type="button" role="menuitem" data-proj-act="archive" class="danger">Archive project</button>
+          </div>
+        </div>
+
+        <div class="seg" role="tablist" aria-label="Project view">
+          <button type="button" role="tab" data-mode="map" aria-selected="true">Map</button>
+          <button type="button" role="tab" data-mode="table" aria-selected="false">Table <span class="count-pill" id="tabCountTable"></span></button>
+          <button type="button" role="tab" data-mode="saved" aria-selected="false">Pipeline <span class="count-pill" id="tabCountSaved"></span></button>
+        </div>
+
+        <div class="search-wrap" id="searchWrap">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="6"/><path d="M14 14l4 4"/></svg>
+          <input type="search" id="globalSearch" class="search-input" placeholder="Address, parcel # or town…" aria-label="Find an address, parcel number or town">
+          <span class="search-kbd" id="searchKbd">/</span>
+          <button type="button" class="search-clear" id="searchClear" hidden aria-label="Clear search">×</button>
+        </div>
+
+        <div class="topbar-right">
+          <div class="ver-pill" id="verPill">
+            <span id="verLabel" class="mono">v–</span>
+            <span>·</span>
+            <button type="button" id="undoBtn" disabled>Undo</button>
+            <span>·</span>
+            <button type="button" id="histBtn">History</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Active Filter & Layer Chip Strip -->
+      <div class="topbar-row2" id="chipStrip">
+        <button type="button" class="chip-btn" id="openFiltersBtn">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h14M6 10h8M9 15h2"/></svg>
+          Filters <span class="badge" id="filterCount" hidden>0</span>
+        </button>
+        <button type="button" class="chip-btn" id="openAreasBtn">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 18s6-5.3 6-10a6 6 0 10-12 0c0 4.7 6 10 6 10z"/><circle cx="10" cy="8" r="2"/></svg>
+          <span id="areasBtnLabel">Where to search</span>
+        </button>
+        <div id="activeFilterChips" style="display:contents"></div>
+        <span class="chip-sep"></span>
+        <button type="button" class="chip-btn" id="openLayersBtn">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3l7 4-7 4-7-4 7-4zM3 11l7 4 7-4M3 15l7 4 7-4"/></svg>
+          Layers
+        </button>
+        <div id="activeLayerChips" style="display:contents"></div>
+      </div>
+    </header>
+
+    <!-- Map Viewport (stays mounted so switching Table/Pipeline never destroys WebGL!) -->
+    <section class="viewport" id="mapViewport">
+      <div id="map" class="map-canvas"></div>
+
+      <!-- Floating Quiet Parcel Dock -->
+      <aside class="parcel-dock" id="parcelDock" aria-label="Matching sites">
+        <div class="dock-head">
+          <span class="dock-summary" id="dockSummary">Loading sites…</span>
+          <button type="button" class="btn ghost sm" id="dockCollapseBtn" title="Hide list to view full map">Hide</button>
+        </div>
+        <div class="dock-notice" id="dockNotice" hidden></div>
+        <ul class="dock-list" id="dockList"></ul>
+      </aside>
+
+      <button type="button" class="dock-restore" id="dockRestoreBtn" hidden>
+        <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h12M4 10h12M4 14h12"/></svg>
+        <span id="dockRestoreLabel">Show sites</span>
+      </button>
+
+      <!-- Floating Map Legend -->
+      <div class="map-legend" id="mapLegend">
+        <span id="legendScore">Score <i class="legend-ramp" id="legendScoreRamp"></i> 0–100</span>
+        <span id="legendDrive" hidden><i class="legend-sw" style="background:#1B4D38"></i>20m <i class="legend-sw" style="background:#B58B24;margin-left:6px"></i>30m drive</span>
+        <span id="legendAff" hidden><i class="legend-ramp" style="background:linear-gradient(90deg,#F1E4BF,#B8902A,#5C3D20)"></i>$200k+ share</span>
+        <span id="legendCity" hidden><i class="legend-sw" style="background:#5C3D20;opacity:.5"></i>City limits</span>
+        <span id="legendUga" hidden><i class="legend-sw" style="background:#4C9A6E;opacity:.45"></i>Rural UGA</span>
+      </div>
     </section>
-  </main>
+
+    <!-- Scrollable Views (Table, Pipeline/Saved, Fit Dossier, Areas, Sentiment, Changelog) -->
+    <main class="scroll-view" id="pageViewport" hidden></main>
+
+    <!-- Floating Drawers (Filters, Layers, Unified Site Dossier) -->
+    <div class="drawer-scrim" id="drawerScrim" hidden></div>
+    <aside class="float-drawer" id="filtersDrawer" hidden aria-label="Filters"></aside>
+    <aside class="float-drawer" id="layersDrawer" hidden aria-label="Map layers"></aside>
+    <aside class="float-drawer right" id="dossierDrawer" hidden aria-label="Site dossier"></aside>
+  </div>
 </div>
 
-<aside class="sumBar" aria-label="Summary">
-  <div id="sumProj" class="sumIn"></div>
-</aside>
+<!-- Modals -->
+<dialog id="appModal" class="modal"></dialog>
+<div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 
-<footer class="statusBar"><span id="statLoaded">&nbsp;</span><span id="statOrg"></span></footer>
-
-<dialog id="newDlg" class="newDlg" aria-labelledby="newTitle">
-  <div class="fbHead"><h2 id="newTitle" class="title"><i class="tilt" aria-hidden="true"></i>What are you building?</h2>
-    <button type="button" class="ghost" id="newClose" title="Close (Esc)">Close ✕</button></div>
-  <div class="newBody" id="startBox">
-    <p id="sent" class="sent"></p>
-    <div id="sEdit" class="sEdit" hidden></div>
-    <p id="sAdd" class="sLine" hidden></p>
-    <p id="heard" class="sLine" hidden></p>
-    <p id="sayLine" class="sLine">Or <button type="button" class="linkBtn" id="sayOpen">say it in your own words</button> and Paydirt fills this in.</p>
-    <div id="sayPane" class="startOne" hidden>
-      <label for="startText">In your own words</label>
-      <textarea id="startText" rows="3" placeholder="Commercial space in Kenmore, 2 to 10 acres, inside the city, near higher-income households."></textarea>
-      <div class="startActions"><button id="startGo" type="button" class="secondary">Fill it in</button></div>
-    </div>
-    <p id="sumMsg" class="msg" role="status"></p>
+<!-- Clerk Sign-In Gate -->
+<div id="signin" hidden>
+  <div class="signin-card">
+    <h1>Pay<span>dirt</span></h1>
+    <p class="muted" style="margin:0 0 20px">Land sourcing &amp; site dossiers. Sign in to continue.</p>
+    <div id="signinBox"></div>
   </div>
-  <div class="fbFoot newFoot" id="newFoot">
-    <div class="newCount"><p><b id="sumCount"></b> <span id="sumSub" role="status" aria-live="polite"></span></p><p id="sumTop" class="sumTop"></p><p id="sumLoosen" class="muted small"></p></div>
-    <button id="sumCreate" type="button" disabled>Create project</button>
-  </div>
-</dialog>
+</div>
 
-<div id="signin" hidden><div class="signinCard"><h1>Pay<span style="color:var(--accent)">dirt</span></h1><p class="sub">Sign in to continue. Access is by invitation.</p><div id="signinBox"></div></div></div>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="auth.js"></script>
-<script src="theme.js"></script>
-<script src="feedback.js"></script>
-<script src="score.js"></script>
-<script src="taper.js"></script>
-<script src="outreach.js"></script>
-<script src="pages.js"></script>
-<script src="property.js"></script>
-<script src="criteria.js"></script>
-<script src="start.js"></script>
-<script>
-(async () => {
-  const { $, esc, api, where, siteTitle, ac, date, labels, STATUS_TEXT } = pd;
-  const loaded = new Map(); // project id -> saved rows
-  const unreadIds = new Set(); // projects whose use has no zoning answers: their scores are marked
-  const unreadOf = (id) => unreadIds.has(Number(id));
-
-  function savedList(id, rows) {
-    if (!rows.length) return `<div class="empty"><b>Nothing saved to this project yet</b><p class="muted">Open the map and tap ☆ on a parcel.</p></div>`;
-    return `<ul class="savedList">${rows.map((p, i) => `<li><button type="button" class="savedRow" data-open="${id}" data-pin="${esc(p.pin)}">
-        <span class="rank" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span>
-        ${p.score != null ? paydirtScore.chip(p.score, { unread: unreadOf(id) }) : '<span class="score none">–</span>'}
-        <span class="rowMain"><span class="t">${esc(siteTitle(p))}</span><span class="m">${ac(p.acres)} · ${esc(p.zoning || 'No zone')} · ${esc(where(p))}</span>
-          <span class="facts">${labels(p)}${p.hiddenByCriteria ? '<span class="pill fail">No longer fits</span>' : ''}</span></span>
-        <span class="tag ${p.status}">${esc(STATUS_TEXT[p.status] ?? p.status)}</span>
-        <span class="lblish">${date(p.saved_at)}</span>
-        <span class="go" aria-hidden="true">→</span>
-      </button></li>`).join('')}</ul>`;
-  }
-
-  let projects = [];
-  const pick = () => (location.hash.match(/^#p(\d+)$/) ? Number(location.hash.slice(2)) : projects[0]?.id ?? null);
-  const dlg = $('newDlg');
-  const openNew = () => { if (!dlg.open) { dlg.showModal(); dlg.querySelector('.sField')?.focus(); } };
-  $('newClose').onclick = () => dlg.close();
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-
-  // The project list beside the menu. One is open at a time; "New project" is the other choice.
-  function paintNav() {
-    const cur = pick();
-    $('projNav').innerHTML = projects.map((p) => `<li><button type="button" class="projPick" data-pick="${p.id}" aria-current="${cur === p.id}">
-        <span class="t">${esc(p.name)}</span><span class="m">${p.saved} saved · ${date(p.last_activity ?? p.updated_at)}</span></button></li>`).join('')
-      || '<li class="muted small">No projects yet.</li>';
-  }
-
-  async function show() {
-    const cur = pick(), p = projects.find((x) => x.id === cur);
-    paintNav();
-    if (!p) { // nothing to show yet: say so, and offer the one thing to do
-      $('tabsProj').hidden = true; $('sumProj').innerHTML = '';
-      $('projects').innerHTML = '<div class="empty"><b>No projects yet</b><p class="muted">Say what you’re building and Paydirt finds and ranks the sites.</p><p><button type="button" data-new>New project</button></p></div>';
-      return;
-    }
-    $('tabsProj').hidden = false;
-    $('tabMap').href = `map.html?project=${p.id}`; $('tabSaved').href = `project.html?id=${p.id}`;
-    $('projects').innerHTML = `<article class="proj" data-id="${p.id}">
-        <h1 class="title"><i class="tilt" aria-hidden="true"></i>${esc(p.name)}</h1>
-        ${p.brief ? `<p class="brief">${esc(p.brief)}</p>` : ''}
-        <div class="projSaved"><p class="muted">Loading…</p></div>
-      </article>`;
-    $('sumProj').innerHTML = `<span class="lbl">Saved sites</span>
-      <div class="keyNum"><span class="big">${p.saved}</span></div>
-${p.shortlisted ? `<p class="muted">${p.shortlisted} on the shortlist</p>` : ''}`;
-    const box = $('projects').querySelector('.projSaved');
-    try {
-      if (!loaded.has(p.id)) { const r = await api(`/api/projects/${p.id}/saved`); loaded.set(p.id, r.saved); if (paydirtScore.unread(r.project.spec)) unreadIds.add(p.id); else unreadIds.delete(p.id); }
-      if (pick() !== p.id) return; // another project was picked while this one loaded
-      box.innerHTML = savedList(p.id, loaded.get(p.id));
-      window.paydirtTaper?.apply(box);
-    } catch (e) { box.innerHTML = `<p class="msg err">${esc(e.message)}</p>`; }
-  }
-
-  async function load() {
-    const h = await api('/api/home');
-    projects = h.projects;
-    $('orgName').textContent = h.org?.name ?? '';
-    $('projCount').textContent = `${h.projects.length} active`;
-    $('statOrg').textContent = [h.org?.name, h.credits != null ? `${Number(h.credits).toLocaleString()} ${h.credits === 1 ? 'credit' : 'credits'}` : ''].filter(Boolean).join(' · ');
-  }
-  // What is loaded, for the bar along the bottom.
-  api('/api/counties').then(({ counties }) => {
-    const on = counties.filter((c) => c.sites > 0), n = on.reduce((t, c) => t + c.sites, 0);
-    $('statLoaded').innerHTML = `${n.toLocaleString()} sites loaded in ${on.length} ${on.length === 1 ? 'county' : 'counties'} · <a href="areas.html">Areas</a>`;
-  }).catch(() => {});
-
-  document.querySelector('.projBar').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-pick]'); if (!b) return;
-    if (b.dataset.pick === 'new') openNew(); else location.hash = `p${b.dataset.pick}`;
-  });
-  window.addEventListener('hashchange', show);
-  $('projects').addEventListener('click', (e) => {
-    if (e.target.closest('[data-new]')) return openNew();
-    const row = e.target.closest('.savedRow');
-    if (row) paydirtProperty.open(Number(row.dataset.open), row.dataset.pin);
-  });
-  // The modal tells us when something changed (status, saved), so the counts and list stay true.
-  document.addEventListener('paydirt:changed', async () => { loaded.clear(); await load(); await show(); });
-
-  try {
-    await load();
-    await show(); // the most recent project, unless the address names one
-    if (!projects.length || location.hash === '#new') openNew();
-  } catch (e) { $('projNav').innerHTML = `<li class="msg err">${esc(e.message)}</li>`; }
-})();
-</script>
+<script type="module" src="ui/main.js"></script>
 </body>
 </html>

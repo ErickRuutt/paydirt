@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { Script } from 'node:vm';
 import { pathToFileURL } from 'node:url';
 
-const dirs = ['src', 'scripts', 'scripts/lib', 'public'];
+const dirs = ['src', 'scripts', 'scripts/lib', 'public', 'public/ui'];
 let n = 0;
 for (const d of dirs) for (const f of readdirSync(d)) if (f.endsWith('.js')) { execFileSync(process.execPath, ['--check', `${d}/${f}`]); n++; }
 

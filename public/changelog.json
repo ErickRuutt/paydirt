@@ -1,6 +1,21 @@
 [
   {
     "date": "2026-12-13",
+    "title": "Zoning names the town whose rules apply",
+    "status": "live",
+    "changes": [
+      {
+        "what": "A parcel's Zoning tab now names the town or county whose zoning map its zone comes from. In Wake County, land that a town zones outside its limits says the town's name, not Wake County.",
+        "why": "North Carolina towns zone land beyond their limits. Showing the county there pointed a buyer at the wrong code."
+      },
+      {
+        "what": "Paydirt no longer offers to read the zoning code for a parcel that a town zones outside its limits.",
+        "why": "That reading would have looked up the county's code for a town's zone and charged credits for an answer about the wrong rules. Reading the town's own code for that land isn't built yet."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-13",
     "title": "Boulder County, Colorado",
     "status": "live",
     "changes": [
@@ -68,6 +83,40 @@
       {
         "what": "Sites with no zone on record get the atlas's zone and its general kind (residential, commercial, mixed use, industrial, rural, or farm and forest).",
         "why": "The kind of zone is what search uses to rank a project's sites while a town's code is still unread, and the atlas fills it in where county data has no zone or no name for it."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-13",
+    "title": "A calmer, full-bleed Paydirt workspace (Map, Table, Pipeline and unified Site Dossier)",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Paydirt is now one continuous workspace instead of seven separate pages: switch instantaneously between Map, a sortable spreadsheet Table (with 1-click CSV export), and a Saved Deal Pipeline (Kanban board or table) without reloading the map.",
+        "why": "Land buyers and brokers scan spatially on a map, sort numbers in a spreadsheet, and track outreach in a pipeline. Keeping all three views in one calm workspace stops constant page reloads and keeps your place on the map."
+      },
+      {
+        "what": "The map now fills the screen behind a collapsible 2-line parcel list, a top strip of active filter and layer chips, and searchable slide-over Filters and Map Layers drawers. Use J/K (or arrow keys) to step through parcels and S to save.",
+        "why": "The old left sidebar took up 568px and packed nine elements into every row. Moving filters and layers into temporary drawers gives the map room to breathe while keeping every active setting visible at a glance."
+      },
+      {
+        "what": "Clicking any parcel anywhere (Map, Table, Pipeline, or Biggest Landholders) now opens the same tabbed Site Dossier (Overview, Zoning & WA Atlas, Owner & Assemblage, Market & Checks, Outreach), and Fit Statements are formatted as clean, printable investment memos.",
+        "why": "Previously the map and saved pages showed two different parcel views. One authoritative dossier guarantees you always see the full zoning breakdown, owner roll-up, drive-time reach, and outreach log in the same place."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-13",
+    "title": "Zoning alignment for every development type, backed by Washington's zoning atlas",
+    "status": "live",
+    "changes": [
+      {
+        "what": "Every project type (housing, retail, office/commercial, mixed-use, warehouse/industrial, farming, hotels, self-storage, gas stations, sports facilities, or anything typed in by hand) now uses the same zoning filter, score, fit statement and AI code reader. Hardcoded Field House and sports-only defaults have been removed.",
+        "why": "Paydirt is built for any land buyer or developer, not one project. Until now only sports facilities could filter, rank or read municipal codes; now every project checks whether a parcel's zoning aligns with what you're actually building."
+      },
+      {
+        "what": "Washington's zoning atlas verdicts (already on King County site reports) now filter and rank housing, retail, office, warehouse and farm projects directly, and show on the map list and fit statement.",
+        "why": "The atlas answers were only on the site report. Using them in search means a project's list starts with sites whose zone already allows what you're building, instead of every site showing “not checked yet”."
       }
     ]
   },

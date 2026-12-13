@@ -4,6 +4,8 @@ import { KC_CODE_SOURCE } from './zoning-kc.js';
 import { countyOf } from './counties.js';
 import { latestResearch, RESEARCH_CREDITS } from './research.js';
 import { sentimentFindings } from './sentiment.js';
+import { projectUseInfo } from './uses.js';
+import { WAZA_ITEM, WAZA_CREDIT } from './zoneAtlas.js';
 
 // The fit statement: Paydirt's argument for (or against) buying and building on one site, for one project.
 // docs/fit-statement.md. Every finding comes from facts already in the database, with its source and date;
@@ -20,13 +22,8 @@ const KC_SALES = { label: 'King County Assessor sales records', url: 'https://in
 const ACS = { label: 'US Census ACS 2024 5-year', url: 'https://data.census.gov/' };
 const OSM = { label: 'OpenStreetMap', url: 'https://www.openstreetmap.org/' };
 
-const USE_TEXT = { sports_facility: 'a sports facility' };
-function useLabel(project) {
-  const other = (project.spec.pending ?? []).find((x) => x.key === 'other_use_zoning')?.value;
-  if (!checksSportsZoning(project.spec)) return other ? other.replace(/^zoning that allows /i, '') : 'your use';
-  const u = project.spec.uses?.[0]?.use ?? 'sports_facility';
-  return USE_TEXT[u] ?? u.replace(/_/g, ' ');
-}
+const fmtPin = (pin) => (/^\d{10}$/.test(String(pin ?? '')) ? `${String(pin).slice(0, 6)}-${String(pin).slice(6)}` : String(pin ?? ''));
+const useLabel = (project) => projectUseInfo(project.spec).phrase;
 const titleCase = (s) => String(s ?? '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 const money = (n) => (n == null ? '—' : `$${Math.round(n).toLocaleString('en-US')}`);
 const yrs = (n) => `${Math.floor(n)} year${Math.floor(n) === 1 ? '' : 's'}`;
@@ -40,7 +37,7 @@ async function datasetDates() {
 function parcelFinding(c, d) {
   return {
     key: 'parcel', label: 'Parcel', verdict: 'neutral', basis: 'known',
-    finding: `${c.acres != null ? c.acres.toFixed(1) + ' acres' : 'Size unknown'}${c.address ? ` at ${c.address}` : c.address_near ? ` near ${c.address_near} (no street address)` : ''}, parcel ${c.pin.slice(0, 6)}-${c.pin.slice(6)}.`,
+    finding: `${c.acres != null ? c.acres.toFixed(1) + ' acres' : 'Size unknown'}${c.address ? ` at ${c.address}` : c.address_near ? ` near ${c.address_near} (no street address)` : ''}, parcel ${fmtPin(c.pin)}.`,
     detail: c.present_use ? `Assessor's present use: ${c.present_use}.` : null,
     sources: [{ ...GIS(c), asOf: d.candidates }],
   };
@@ -113,45 +110,72 @@ function ownerSituationFinding(c, d) {
 const unknown = (key, label, finding, check) => ({ key, label, verdict: 'unknown', basis: 'unknown', finding, sources: [], check });
 
 // ---------- 2. Can you build it here? ----------
-// Zoning verdicts exist for sports facilities only. A project gets them only when its criteria actually check
-// that zoning; any other project (agritourism, housing…) is told its use hasn't been read, never shown sports rules.
-const checksSportsZoning = (spec) => [...spec.requirements, ...spec.preferences].some((x) => x.field === 'zoning.sports_facility');
+// Zoning resolves for this project's own development type (src/zoningResolve.js):
+//   state-law (known) > zoning_rules confirmed (known) / read (likely) > WA Zoning Atlas matching zone (likely) > unknown.
+const checksZoning = (spec) => [...spec.requirements, ...spec.preferences].some((x) => x.field === 'zoning' || x.field === 'zoning.sports_facility');
 
-function zoningFindings(c, project, d) {
-  const useText = useLabel(project);
+function zoningFindings(c, project) {
+  const useInfo = projectUseInfo(project.spec);
+  const useText = useInfo.phrase;
   const zone = c.zoning ? `Zone ${c.zoning}` : 'No zone on record';
   const place = c.city ? titleCase(c.city) : countyName(c);
+  const v = c.zoning_verdict ?? 'unknown';
+  const basis = c.zoning_verdict_basis ?? (c.zoning_basis === 'state-law' ? 'state-law' : 'unknown');
+  const note = c.zoning_verdict_note ?? null;
+  const srcUrl = c.zoning_verdict_source ?? null;
+
   // Texas land outside city limits: no zoning applies to any use (counties can't zone), so this is known for every project.
-  if (c.zoning_basis === 'state-law') {
-    const src = c.zoning_source ? [{ label: 'Texas Local Government Code ch. 231', url: c.zoning_source }] : [];
+  if (basis === 'state-law') {
+    const src = srcUrl ? [{ label: 'Texas Local Government Code ch. 231', url: srcUrl }] : [];
     return [
-      { key: 'zoning', label: 'Zoning', verdict: 'favorable', basis: 'known', finding: `Outside city limits in ${countyName(c)}: no zoning. ${c.sports_note ?? ''}`.trim(), sources: src, dealBreaker: false,
+      { key: 'zoning', label: 'Zoning', verdict: 'favorable', basis: 'known', finding: `Outside city limits in ${countyName(c)}: no zoning. ${note ?? ''}`.trim(), sources: src, dealBreaker: false,
         check: 'Check deed restrictions, the county\u2019s subdivision and floodplain rules, and whether a nearby city\u2019s extraterritorial jurisdiction (ETJ) covers it.' },
       { key: 'entitlement', label: 'Entitlement path', verdict: 'favorable', basis: 'likely', finding: 'No rezoning or use permit. Expect a county development or plat permit, plus septic or utility approvals.', sources: src, dealBreaker: false, check: null },
     ];
   }
-  if (!checksSportsZoning(project.spec)) {
+
+  if (v === 'unknown') {
+    const atlas = c.zoning_atlas_meta;
+    const mismatch = atlas && !atlas.match
+      ? `${zone}. The Washington State Zoning Atlas lists ${atlas.zone}${atlas.codeReadAt ? ` (read ${atlas.codeReadAt})` : ''}, so ${place} may have rezoned since; its use list is held back.`
+      : `${zone}. Paydirt hasn't read ${place}'s rules for ${useText} yet.`;
+    const check = c.zoning
+      ? `Read ${place}'s rules for ${useText} from the site panel, request it on the Areas page, or call ${place} planning.`
+      : `Confirm the parcel's zone and rules for ${useText} with ${place} planning, or request it on the Areas page.`;
     return [
-      unknown('zoning', 'Zoning', `${zone}. Paydirt hasn't read ${place}'s rules for ${useText} yet.`, `Read ${place}'s use table for ${useText}, or request it on the Areas page.`),
-      unknown('entitlement', 'Entitlement path', 'Unknown until the zoning rules are read.', null),
+      unknown('zoning', 'Zoning', mismatch, check),
+      unknown('entitlement', 'Entitlement path', 'Unknown until the zoning rules for this zone are read.', null),
     ];
   }
-  const v = c.sports_verdict ?? 'unknown', read = c.zoning_basis === 'read';
-  const src = c.zoning_source ? [{ label: `${place} zoning code`, url: c.zoning_source }] : !c.city && isKing(c) ? [{ label: 'King County Code Title 21A', url: KC_CODE_SOURCE }] : [];
+
+  const fromAtlas = basis === 'atlas';
+  const fromRead = basis === 'read';
+  const src = fromAtlas
+    ? [
+        ...(srcUrl ? [{ label: `${place} zoning code (via WA Zoning Atlas)`, url: srcUrl, asOf: c.zoning_atlas_meta?.codeReadAt ?? undefined }] : []),
+        { label: WAZA_CREDIT, url: WAZA_ITEM, asOf: c.zoning_atlas_meta?.codeReadAt ?? undefined },
+      ]
+    : srcUrl
+      ? [{ label: `${place} zoning code`, url: srcUrl }]
+      : !c.city && isKing(c) ? [{ label: 'King County Code Title 21A', url: KC_CODE_SOURCE }] : [];
+
   const zoning = {
-    key: 'zoning', label: 'Zoning', basis: v === 'unknown' ? 'unknown' : read ? 'likely' : 'known',
+    key: 'zoning', label: 'Zoning', basis: fromAtlas || fromRead ? 'likely' : 'known',
     verdict: { permitted: 'favorable', conditional: 'neutral', prohibited: 'unfavorable', unknown: 'unknown' }[v],
-    finding: `${zone}${c.zone_name ? ` (${c.zone_name})` : ''}. ${c.sports_note ?? ''}`.trim(),
+    finding: `${zone}${c.zone_name && c.zone_name !== c.zoning ? ` (${c.zone_name})` : ''}. ${note ?? ''}`.trim(),
     sources: src, dealBreaker: v === 'prohibited',
-    check: v === 'unknown' ? `Paydirt hasn't read ${place}'s rules for this zone. ${c.zoning && !isKing(c) ? "Read them from the site's Zoning section" : 'Request it on the Areas page'}, or call ${place} planning.` : read ? `Paydirt read this from ${place}'s code and no person has checked it yet. Open the source and confirm with planning before relying on it.` : 'Confirm with the planning department before relying on this; codes change.',
+    check: fromAtlas
+      ? `Based on the Washington State Zoning Atlas (illustrative${c.zoning_atlas_meta?.codeReadAt ? `, code read ${c.zoning_atlas_meta.codeReadAt}` : ''}). Open the code chapter or ask Paydirt to read ${place}'s current code before relying on it.`
+      : fromRead
+        ? `Paydirt read this from ${place}'s code and no person has checked it yet. Open the source and confirm with planning before relying on it.`
+        : 'Confirm with the planning department before relying on this; codes change.',
   };
   const path = {
     permitted: ['favorable', 'Allowed outright: a building permit, no hearing. Development conditions can still apply.'],
     conditional: ['neutral', 'Needs a conditional use permit or other discretionary approval: typically a public hearing and several months.'],
     prohibited: ['unfavorable', 'Not allowed in this zone: it would need a rezone, which is slow and uncertain.'],
-    unknown: ['unknown', 'Unknown until the zoning rules for this zone are read.'],
   }[v];
-  const entitlement = { key: 'entitlement', label: 'Entitlement path', verdict: path[0], basis: v === 'unknown' ? 'unknown' : 'likely', finding: path[1], sources: src, dealBreaker: v === 'prohibited',
+  const entitlement = { key: 'entitlement', label: 'Entitlement path', verdict: path[0], basis: 'likely', finding: path[1], sources: src, dealBreaker: v === 'prohibited',
     check: v === 'conditional' ? 'Ask planning for typical timeline and cost, and whether a pre-application meeting is offered.' : null };
   return [zoning, entitlement];
 }
@@ -190,7 +214,7 @@ const OVERALL = {
 export async function fitStatement(project, c) {
   const d = await datasetDates();
   const own = isKing(c) ? await ownershipFor(c.pin) : null; // sales history is loaded for King County only
-  const [zoning, entitlement] = zoningFindings(c, project, d);
+  const [zoning, entitlement] = zoningFindings(c, project);
   const sections = [
     { key: 'land', title: 'What is this land?', findings: [
       parcelFinding(c, d), jurisdictionFinding(c, d), siteFinding(c, d), ownerFinding(c, own, d), ownerSituationFinding(c, d),
@@ -229,7 +253,7 @@ export async function fitStatement(project, c) {
   return {
     project: { id: project.id, name: project.name, version: project.spec_version },
     use: useLabel(project),
-    site: { pin: c.pin, property_uid: c.property_uid, address: c.address, address_near: c.address_near, county_fips: c.county_fips, city: c.city, postal_city: c.postal_city, acres: c.acres, zoning: c.zoning, zone_kind: c.zone_kind ?? null, score: c.score, scoreUnread: !checksSportsZoning(project.spec), saved: c.saved, status: c.status, lat: c.lat, lng: c.lng },
+    site: { pin: c.pin, property_uid: c.property_uid, address: c.address, address_near: c.address_near, county_fips: c.county_fips, city: c.city, postal_city: c.postal_city, acres: c.acres, zoning: c.zoning, zone_kind: c.zone_kind ?? null, score: c.score, scoreUnread: !checksZoning(project.spec) || zoning.verdict === 'unknown', saved: c.saved, status: c.status, lat: c.lat, lng: c.lng },
     // "Strong fit" is only claimed outright when nothing core is unchecked.
     overall: { key: overall, label: overall === 'strong' && knownCore < core.length ? 'Strong fit so far' : OVERALL[overall] },
     argument: argument(overall, c, zoning, dealBreakers, conditions, all),

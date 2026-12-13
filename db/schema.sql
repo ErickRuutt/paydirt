@@ -623,3 +623,7 @@ CREATE TABLE IF NOT EXISTS zone_atlas (
 -- The atlas zone each parcel's centre point falls in (NULL = not checked or outside the atlas).
 ALTER TABLE candidates ADD COLUMN IF NOT EXISTS atlas_jurisdiction TEXT;
 ALTER TABLE candidates ADD COLUMN IF NOT EXISTS atlas_zone TEXT;
+CREATE INDEX IF NOT EXISTS zoning_rules_lookup ON zoning_rules (jurisdiction, use, upper(zone));
+-- Whose zoning map a parcel's zone came from, when that isn't simply its city or county: a North Carolina town
+-- zones land outside its limits, so the city a parcel sits in doesn't say whose rules apply.
+ALTER TABLE candidates ADD COLUMN IF NOT EXISTS zoning_place TEXT;

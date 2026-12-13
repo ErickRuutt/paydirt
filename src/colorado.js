@@ -99,7 +99,7 @@ export function boulderRow(a, accounts, geometry, towns, zone = null) {
     pin: `08013-${String(a.ParcelNo).trim()}`, address: num(a.str_num) ? street : null, city: town.city, postal_city: postal, zip: null, acres,
     zoning: zone?.code ?? null, zone_name: zone?.name ?? null, sports_verdict: 'unknown',
     sports_note: zone?.code ? `${zone.place}’s zoning has not been read for this use yet.` : zone?.town ? `${zone.town}’s zoning map isn’t loaded yet.` : 'No zoning map covers this parcel yet.',
-    zoning_source: null, zoning_basis: null,
+    zoning_source: null, zoning_basis: null, zoning_place: zone?.place ?? null,
     present_use: type ? TYPE_TEXT[type] ?? type.charAt(0) + type.slice(1).toLowerCase() : null, land_value: landVal, impr_value: impr,
     mail_address: mail?.street ?? null, mail_city_state: mail?.city ? `${mail.city} ${mail.state}` : null,
     absentee, out_of_state: outOfState, lat, lng,

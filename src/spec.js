@@ -50,7 +50,7 @@ const isVacantUse = (u) => /^vacant|undeveloped/i.test(u ?? '');
 // Fields a requirement can test.
 export const REQUIREMENT_FIELDS = {
   acres: { label: 'Acres', type: 'range' },
-  'zoning.sports_facility': { label: 'Zoning allows a sports facility', type: 'set', options: VERDICTS },
+  zoning: { label: 'Zoning allows your use', type: 'set', options: VERDICTS },
   jurisdiction: { label: 'City or unincorporated', type: 'set', options: ['city', 'unincorporated'] },
   // The zone's general kind. Sites whose zone kind is not on record are never hidden by it.
   zone_kind: { label: 'Kind of zone', type: 'set', options: ZONE_KIND_KEYS },
@@ -65,7 +65,7 @@ export const REQUIREMENT_FIELDS = {
 
 // Preferences each produce a 0–100 sub-score; the project score is their weighted average.
 export const PREFERENCE_FIELDS = {
-  'zoning.sports_facility': { label: 'Zoning for a sports facility', params: { points: { permitted: 100, conditional: 67, unknown: 33, prohibited: 0 } } },
+  zoning: { label: 'Zoning for your use', params: { points: { permitted: 100, conditional: 67, unknown: 33, prohibited: 0 } } },
   // 100 for the kinds the buyer picked, 0 for the others; a site whose zone kind isn't on record sits in the middle.
   zone_kind: { label: 'Kind of zone suits the project', params: { points: { residential: 0, commercial: 0, mixed: 0, industrial: 0, rural: 0, resource: 0, unknown: 50 } } },
   acres: { label: 'Size in target range', params: { min: 13, max: 40, nearRange: 50, outOfRange: 17 } },
@@ -81,23 +81,9 @@ export const PREFERENCE_FIELDS = {
 
 export const SIGNAL_LABELS = Object.fromEntries(Object.entries(SIGNALS).map(([k, v]) => [k, v.label]));
 
-// The Field House search as a spec. Weights reproduce the earlier profile (40% fit split 18/12/10, 35% owner, 25% market).
-export const FIELD_HOUSE_SPEC = {
-  version: SPEC_VERSION,
-  uses: [{ use: 'sports_facility', role: 'primary' }, { use: 'restaurant', role: 'accessory' }, { use: 'office', role: 'accessory' }],
-  areas: ['WA:King'],
-  requirements: [
-    { field: 'zoning.sports_facility', value: ['permitted', 'conditional', 'unknown'], why: 'Fields and an indoor club must be allowed (or not yet ruled out).' },
-    { field: 'acres', value: [5, 80], why: 'Room for fields and parking; smaller lots only as part of an assemblage.' },
-  ],
-  preferences: [
-    { field: 'zoning.sports_facility', weight: 18, why: 'Permitted outright beats a conditional use permit.' },
-    { field: 'acres', weight: 12, params: { min: 13, max: 40 }, why: '13–40 acres fits two to four fields plus parking.' },
-    { field: 'vacancy', weight: 10, why: 'Vacant land avoids demolition.' },
-    { field: 'owner_signals', weight: 35, why: 'Off-market outreach works best with long-held or inherited land.' },
-    { field: 'hh200k_10mi', weight: 25, params: { target: 60000 }, why: 'Families earning $200k+ nearby.' },
-  ],
-};
+// Legacy field names accepted on read and normalized to their use-agnostic form.
+const FIELD_ALIASES = { 'zoning.sports_facility': 'zoning' };
+const canonicalField = (f) => FIELD_ALIASES[f] ?? f;
 
 // ---------- Validation ----------
 const num = (v) => (v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -107,7 +93,7 @@ const text = (v, n = 500) => String(v ?? '').slice(0, n);
 export const PENDING = {
   drive_time: { label: 'Drive time', instead: 'Paydirt uses the towns you name until drive time is ready.' },
   buildable: { label: 'Buildable acres', instead: 'Slope, wetlands and flood zones aren\'t checked yet; the paid per-parcel check still works.' },
-  other_use_zoning: { label: 'Zoning for other uses', instead: 'Zoning answers only for sports facilities today.' },
+  other_use_zoning: { label: 'Zoning rules for your use', instead: 'Open any site to read its town\'s zoning code for your use.' },
   listed_for_sale: { label: 'Listed for sale', instead: 'There is no listing data yet.' },
 };
 export const PENDING_KEYS = Object.keys(PENDING);
@@ -124,12 +110,20 @@ export function normalizeSpec(input) {
   const errors = [];
   const s = typeof input === 'string' ? JSON.parse(input) : (input ?? {});
   const out = { version: SPEC_VERSION, uses: [], areas: [], requirements: [], preferences: [] };
-  out.uses = (Array.isArray(s.uses) ? s.uses : []).slice(0, 10).map((u) => ({ use: text(u.use, 40), role: u.role === 'accessory' ? 'accessory' : 'primary' }));
-  if (!out.uses.length) out.uses = [{ use: 'sports_facility', role: 'primary' }];
-  out.areas = (Array.isArray(s.areas) ? s.areas : ['WA:King']).map((a) => text(a, 40)).slice(0, 20);
+  const rawReqs = Array.isArray(s.requirements) ? s.requirements : [];
+  const rawPrefs = Array.isArray(s.preferences) ? s.preferences : [];
+  const hadLegacySports = [...rawReqs, ...rawPrefs].some((x) => x?.field === 'zoning.sports_facility');
 
-  for (const [i, r] of (Array.isArray(s.requirements) ? s.requirements : []).entries()) {
-    const def = REQUIREMENT_FIELDS[r?.field];
+  out.uses = (Array.isArray(s.uses) ? s.uses : []).slice(0, 10)
+    .filter((u) => u?.use)
+    .map((u) => ({ use: text(u.use, 40), ...(u.label ? { label: text(u.label, 120) } : {}), role: u.role === 'accessory' ? 'accessory' : 'primary' }));
+  // Only legacy specs that explicitly checked zoning.sports_facility without a saved use infer sports_facility.
+  if (!out.uses.length && hadLegacySports) out.uses = [{ use: 'sports_facility', role: 'primary' }];
+  out.areas = (Array.isArray(s.areas) ? s.areas : []).map((a) => text(a, 40)).slice(0, 20);
+
+  for (const [i, r] of rawReqs.entries()) {
+    const field = canonicalField(r?.field);
+    const def = REQUIREMENT_FIELDS[field];
     if (!def) { errors.push(`Requirement ${i + 1}: unknown field "${r?.field}".`); continue; }
     let value = r.value;
     if (def.type === 'range') {
@@ -146,20 +140,21 @@ export function normalizeSpec(input) {
       value = num(value);
       if (value == null) { errors.push(`Requirement ${i + 1}: ${def.label} needs a number.`); continue; }
     } else if (def.type === 'bool') value = true;
-    out.requirements.push({ field: r.field, value, why: text(r.why) });
+    out.requirements.push({ field, value, why: text(r.why) });
   }
 
-  for (const [i, p] of (Array.isArray(s.preferences) ? s.preferences : []).entries()) {
-    const def = PREFERENCE_FIELDS[p?.field];
+  for (const [i, p] of rawPrefs.entries()) {
+    const field = canonicalField(p?.field);
+    const def = PREFERENCE_FIELDS[field];
     if (!def) { errors.push(`Preference ${i + 1}: unknown field "${p?.field}".`); continue; }
     const weight = Math.max(0, Math.min(100, num(p.weight) ?? 0));
     const params = mergeParams(def.params, p.params ?? {});
-    if (p.field === 'hh200k_10mi') {
+    if (field === 'hh200k_10mi') {
       // Snap to a level we hold counts for; a target given for another level would be meaningless, so default it.
       if (!INCOME_LEVELS.includes(params.income)) params.income = 200;
       if (num(p.params?.target) == null) params.target = INCOME_TARGETS[params.income];
     }
-    out.preferences.push({ field: p.field, weight, params, why: text(p.why) });
+    out.preferences.push({ field, weight, params, why: text(p.why) });
   }
   // Criteria Paydirt can't check yet (drive time, buildable acres…): kept so nothing the user asked for is lost.
   out.pending = [];
@@ -182,16 +177,17 @@ function mergeParams(defaults, given) {
 // ---------- Compile to SQL ----------
 // Returns { where: [sql], whereParams, scoreSelect, scoreParams, subscores: [{key,label,weight}] }.
 // All user values go in as bound parameters; only catalog SQL fragments are inlined.
-export function compileSpec(spec) {
+// verdictExpr: SQL expression yielding the parcel's zoning verdict for this project's use (src/zoningResolve.js).
+export function compileSpec(spec, { verdictExpr = 'zoning_verdict' } = {}) {
   const where = [], whereParams = [];
   const wp = (v) => { whereParams.push(v); return '?'; };
   for (const r of spec.requirements) {
-    switch (r.field) {
+    switch (canonicalField(r.field)) {
       case 'acres':
         if (r.value[0] != null) where.push(`c.acres >= ${wp(r.value[0])}`);
         if (r.value[1] != null) where.push(`c.acres <= ${wp(r.value[1])}`);
         break;
-      case 'zoning.sports_facility': where.push(`c.sports_verdict = ANY(${wp(r.value)})`); break;
+      case 'zoning': where.push(`${verdictExpr} = ANY(${wp(r.value)})`); break;
       case 'jurisdiction':
         if (r.value.length === 1) where.push(r.value[0] === 'city' ? 'c.city IS NOT NULL' : 'c.city IS NULL');
         break;
@@ -216,12 +212,13 @@ export function compileSpec(spec) {
   let capWhenOperating = null;
   const clamp = (e) => `GREATEST(0, LEAST(100, ${e}))`;
   for (const [i, p] of spec.preferences.entries()) {
+    const field = canonicalField(p.field);
     const key = `s${i}`;
     let e;
-    switch (p.field) {
-      case 'zoning.sports_facility': {
+    switch (field) {
+      case 'zoning': {
         const pt = p.params.points;
-        e = `CASE c.sports_verdict WHEN 'permitted' THEN ${sp(pt.permitted)} WHEN 'conditional' THEN ${sp(pt.conditional)} WHEN 'prohibited' THEN ${sp(pt.prohibited)} ELSE ${sp(pt.unknown)} END`;
+        e = `CASE ${verdictExpr} WHEN 'permitted' THEN ${sp(pt.permitted)} WHEN 'conditional' THEN ${sp(pt.conditional)} WHEN 'prohibited' THEN ${sp(pt.prohibited)} ELSE ${sp(pt.unknown)} END`;
         break;
       }
       case 'zone_kind': {
@@ -253,7 +250,7 @@ export function compileSpec(spec) {
         e = `CASE WHEN c.land_value IS NULL OR c.acres = 0 THEN 50 ELSE 200 - (c.land_value / c.acres) / ${sp(p.params.target || 1)} * 100 END`;
         break;
     }
-    subs.push({ key, field: p.field, label: preferenceLabel(p), weight: p.weight, sql: `ROUND(${clamp(`COALESCE(${e}, 0)`)})::int AS ${key}` });
+    subs.push({ key, field, label: preferenceLabel({ ...p, field }), weight: p.weight, sql: `ROUND(${clamp(`COALESCE(${e}, 0)`)})::int AS ${key}` });
   }
   const totalW = subs.reduce((a, s) => a + s.weight, 0) || 1;
   // With no Nice criteria every site that passes the Must criteria is a full match.
@@ -275,10 +272,12 @@ export function failedChecks(spec, c) {
   const tags = asText(c.tags);
   const tagged = (t) => tags.includes(`"${t}"`);
   for (const r of spec.requirements) {
+    const field = canonicalField(r.field);
     let ok = true;
-    switch (r.field) {
+    const verdict = c.zoning_verdict ?? c.sports_verdict ?? 'unknown';
+    switch (field) {
       case 'acres': ok = c.acres != null && (r.value[0] == null || c.acres >= r.value[0]) && (r.value[1] == null || c.acres <= r.value[1]); break;
-      case 'zoning.sports_facility': ok = r.value.includes(c.sports_verdict ?? 'unknown'); break;
+      case 'zoning': ok = r.value.includes(verdict); break;
       case 'jurisdiction': ok = r.value.length !== 1 || (r.value[0] === 'city') === Boolean(c.city); break;
       case 'zone_kind': ok = !c.zone_kind || r.value.includes(c.zone_kind); break;
       case 'area': ok = r.value.some((a) => `${c.city ?? ''} ${c.postal_city ?? ''}`.toLowerCase().includes(a.toLowerCase())); break;
@@ -289,7 +288,7 @@ export function failedChecks(spec, c) {
       case 'tags_exclude': ok = !r.value.some(tagged); break;
       case 'tags_include': ok = r.value.some(tagged); break;
     }
-    if (!ok) out.push({ field: r.field, reason: reasonFor(r, c, tagged) });
+    if (!ok) out.push({ field, reason: reasonFor({ ...r, field }, c, tagged) });
   }
   return out;
 }
@@ -298,9 +297,10 @@ const n1 = (x) => Number(x).toLocaleString('en-US', { maximumFractionDigits: 1 }
 const between = ([lo, hi]) => (lo != null && hi != null ? `${n1(lo)}–${n1(hi)}` : lo != null ? `${n1(lo)}+` : `up to ${n1(hi)}`);
 const VERDICT_WORDS = { permitted: 'permitted', conditional: 'allowed with a permit', unknown: 'not read yet', prohibited: 'not allowed' };
 function reasonFor(r, c, tagged) {
+  const verdict = c.zoning_verdict ?? c.sports_verdict ?? 'unknown';
   switch (r.field) {
     case 'acres': return `Size: ${c.acres == null ? 'unknown' : n1(c.acres)} acres, outside ${between(r.value)}`;
-    case 'zoning.sports_facility': return `Zoning: ${VERDICT_WORDS[c.sports_verdict ?? 'unknown'] ?? c.sports_verdict}`;
+    case 'zoning': return `Zoning: ${VERDICT_WORDS[verdict] ?? verdict}`;
     case 'jurisdiction': return r.value[0] === 'city' ? 'Where: not inside a city' : 'Where: inside a city';
     case 'zone_kind': return `Kind of zone: ${(ZONE_KINDS[c.zone_kind] ?? c.zone_kind).toLowerCase()}`;
     case 'area': return `Where: not in ${r.value.join(', ')}`;

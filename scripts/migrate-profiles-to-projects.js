@@ -1,12 +1,20 @@
 // One-time (Nov 21, 2026): turn the Field House search profile into a project and move existing
 // parcel reviews into it. Safe to re-run: skips if a project named "Field House" exists.
 import { connect } from './lib/pg-script.js';
-import { FIELD_HOUSE_SPEC, normalizeSpec } from '../src/spec.js';
+import { normalizeSpec } from '../src/spec.js';
+
+const INITIAL_SPEC = {
+  uses: [{ use: 'sports_facility', role: 'primary' }, { use: 'restaurant', role: 'accessory' }, { use: 'office', role: 'accessory' }],
+  areas: ['WA:King'],
+  requirements: [{ field: 'zoning', value: ['permitted', 'conditional', 'unknown'] }, { field: 'acres', value: [5, 80] }],
+  preferences: [{ field: 'zoning', weight: 18 }, { field: 'acres', weight: 12, params: { min: 13, max: 40 } }, { field: 'vacancy', weight: 10 },
+    { field: 'owner_signals', weight: 35 }, { field: 'hh200k_10mi', weight: 25, params: { target: 60000 } }],
+};
 
 const client = await connect();
 const existing = await client.query("SELECT id FROM projects WHERE name = 'Field House'");
 if (existing.rows.length) { console.log('Field House project already exists:', existing.rows[0].id); await client.end(); process.exit(0); }
-const { spec, errors } = normalizeSpec(FIELD_HOUSE_SPEC);
+const { spec, errors } = normalizeSpec(INITIAL_SPEC);
 if (errors.length) throw new Error(errors.join(' '));
 const brief = 'Rec fields focused on local sports and incubator athletic programs, plus restaurant, coworking and community space, '
   + 'built around renting space to teams. Looking for 13–15+ acres near affluent, growing family areas (~$200k+ household income, '

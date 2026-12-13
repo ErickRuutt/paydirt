@@ -48,7 +48,7 @@ window.paydirtCriteria = (() => {
         if (m.jurisdiction?.length === 1) out.push(m.jurisdiction[0] === 'city' ? 'Inside a city' : 'Unincorporated');
         return out.join(' · ') || ch.label;
       }
-      case 'zoning': return `Zoning: ${(m['zoning.sports_facility'] ?? []).map((v) => ZONING_WORD[v] ?? v).join(', ')}`;
+      case 'zoning': return `Zoning: ${(m.zoning ?? m['zoning.sports_facility'] ?? []).map((v) => ZONING_WORD[v] ?? v).join(', ')}`;
       case 'zonekind': return kindNames(catalog, m.zone_kind ?? []);
       case 'site': {
         const out = m.vacant ? ['Vacant land only'] : [];
@@ -239,18 +239,18 @@ window.paydirtCriteria = (() => {
         };
       }
       case 'zoning': {
-        const stored = must['zoning.sports_facility'] ?? ZONING.map(([v]) => v);
+        const stored = must.zoning ?? must['zoning.sports_facility'] ?? ZONING.map(([v]) => v);
         const extra = stored.filter((v) => !ZONING.some(([z]) => z === v)); // values this editor doesn't offer are kept as they are
         return {
           html: checks('zone', ZONING, stored),
           mustOnlyValue: true,
           alsoLabel: 'Also rank permitted above allowed with a permit',
           read(matter, also) {
-            const np = { 'zoning.sports_facility': {} };
+            const np = { zoning: {} };
             if (matter === 'nice') return { niceParams: np };
             const set = ticked(q(''), 'zone');
             if (!set.length) return { error: 'Pick at least one.' };
-            return { must: { 'zoning.sports_facility': [...set, ...extra] }, niceParams: also ? np : undefined };
+            return { must: { zoning: [...set, ...extra] }, niceParams: also ? np : undefined };
           },
         };
       }
@@ -259,7 +259,7 @@ window.paydirtCriteria = (() => {
         const on = ch.must ? must.zone_kind ?? [] : ch.nice ? wantedKinds(nice.zone_kind) : [];
         return {
           html: checks('kind', kinds, on)
-            + '<p class="critRead">The general kind of each site’s zone. It is on record for county land in King and Pierce counties, not yet inside cities. A site whose kind isn’t on record is never hidden, and ranks in the middle. This is not an answer on whether your use is allowed.</p>',
+            + '<p class="critRead">The general kind of each site’s zone, where on record from county maps or the zoning atlas. A site whose kind isn’t on record is never hidden, and ranks in the middle. This is a broad guide, not a use-table reading.</p>',
           alsoLabel: 'Also rank these kinds higher',
           read(matter, also) {
             const s = ticked(q(''), 'kind');
@@ -634,7 +634,12 @@ window.paydirtCriteria = (() => {
     switch (ch.key) {
       case 'size': return c.acres == null ? 'Size unknown' : `${Number(c.acres).toLocaleString(undefined, { maximumFractionDigits: 1 })} acres`;
       case 'where': return c.city ? title(c.city) : `Unincorporated${c.postal_city ? ` · ${title(c.postal_city)}` : ''}`;
-      case 'zoning': return VERDICT_TEXT[c.sports_verdict ?? 'unknown'] ?? c.sports_verdict;
+      case 'zoning': {
+        const v = c.zoning_verdict ?? c.sports_verdict ?? 'unknown';
+        const basis = c.zoning_verdict_basis;
+        const word = VERDICT_TEXT[v] ?? v;
+        return basis === 'atlas' || basis === 'read' ? `${word} (likely)` : word;
+      }
       case 'zonekind': return c.zone_kind ? (catalog.criteria.zoneKinds?.[c.zone_kind] ?? c.zone_kind) : 'Kind not on record, so not hidden';
       case 'site': return ch.must.vacant ? (c.present_use || 'Vacant land') : mustText(ch, catalog);
       case 'sell': return (c.signals ?? []).slice(0, 2).join(', ') || 'Yes';

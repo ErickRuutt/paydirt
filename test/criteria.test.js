@@ -84,10 +84,10 @@ test('a spec with only Must criteria saves, and every match scores 100', () => {
   assert.notEqual(compileSpec(weighted).scoreExpr, compileSpec(s).scoreExpr);
 });
 
-test('Field House scoring is unchanged', () => {
+test('legacy zoning.sports_facility specs normalize to generic zoning while preserving scoring', () => {
   const k = compileSpec(spec());
   assert.deepEqual(k.subscores.map((x) => [x.field, x.weight]), [
-    ['zoning.sports_facility', 18], ['acres', 12], ['vacancy', 10], ['owner_signals', 35], ['hh200k_10mi', 25], ['business_on_site', 10],
+    ['zoning', 18], ['acres', 12], ['vacancy', 10], ['owner_signals', 35], ['hh200k_10mi', 25], ['business_on_site', 10],
   ]);
   assert.equal(k.scoreExpr, 'GREATEST(0, LEAST(100, ROUND(LEAST(s0 * 0.16363636363636364 + s1 * 0.10909090909090909 + s2 * 0.09090909090909091'
     + ' + s3 * 0.3181818181818182 + s4 * 0.22727272727272727 + s5 * 0.09090909090909091,'
@@ -108,8 +108,15 @@ test('re-saving any chip with its current values leaves the spec exactly as it w
 
 test('a new field on a chip is added after the existing ones, which keep their places', () => {
   const next = applyChipEdit(spec(), 'site', { must: { vacant: true }, nice: { importance: 'some', params: {} } });
-  assert.deepEqual(next.requirements.map((r) => r.field), ['zoning.sports_facility', 'acres', 'vacant']);
+  assert.deepEqual(next.requirements.map((r) => r.field), ['zoning', 'acres', 'vacant']);
   assert.deepEqual(next.preferences.map((p) => p.field), spec().preferences.map((p) => p.field));
+});
+
+test('a new project with no use does not default to sports_facility or King County', () => {
+  const { spec: s, errors } = normalizeSpec({ requirements: [{ field: 'acres', value: [2, 10] }], preferences: [] });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(s.uses, []);
+  assert.deepEqual(s.areas, []);
 });
 
 test('pending criteria keep known keys and reject unknown ones', () => {

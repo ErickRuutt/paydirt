@@ -4,6 +4,9 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { one, run, totalSpend } from './db.js';
 import { REQUIREMENT_FIELDS, PREFERENCE_FIELDS, SIGNAL_LABELS, PENDING_KEYS, INCOME_LEVELS, normalizeSpec } from './spec.js';
 import { ZONE_KIND_KEYS } from './zoneKind.js';
+import { USE_TYPES } from './uses.js';
+
+export { USE_TYPES };
 
 // Turns words (a markdown brief, or an interview) into a draft criteria spec for a person to approve.
 // Nothing here saves a project: the caller shows the draft and the person decides.
@@ -23,13 +26,6 @@ function claude() {
 
 // ---------- Output schema (structured outputs) ----------
 const SIGNAL_KEYS = Object.keys(SIGNAL_LABELS);
-// The project types the start form offers (public/start.js USES), by the key saved in spec.uses.
-export const USE_TYPES = {
-  multifamily: 'Multifamily housing', homes: 'Single-family homes or a subdivision', hotel: 'Hotel or lodging',
-  retail: 'Retail, a plaza or a shopping center', commercial: 'Office or commercial space', mixed: 'Mixed-use (housing over shops)',
-  industrial: 'Industrial or warehouse', storage: 'Self-storage', gas: 'Gas station or convenience store',
-  garage: 'Parking garage or lot', sports_facility: 'Sports facility', farm: 'Farm or agricultural use',
-};
 const SignalPoints = z.object(Object.fromEntries(SIGNAL_KEYS.map((k) => [k, z.number().nullable()])));
 const Requirement = z.object({
   field: z.enum(Object.keys(REQUIREMENT_FIELDS)),
@@ -59,7 +55,7 @@ const Draft = z.object({
   preferences: z.array(Preference),
   questions: z.array(z.string()).describe('Things that are unclear or missing and would change the criteria. Ask, never guess.'),
   pending: z.array(z.object({
-    key: z.enum(PENDING_KEYS).describe('drive_time: travel time from a place; buildable: slope, wetlands or flood limits; other_use_zoning: zoning for any use other than a sports facility; listed_for_sale: only sites on the market.'),
+    key: z.enum(PENDING_KEYS).describe('drive_time: travel time from a place; buildable: slope, wetlands or flood limits; listed_for_sale: only sites on the market.'),
     value: z.string().describe('What the person asked for, in their words, e.g. "Within 30 minutes of Redmond".'),
   })).describe('Wishes that match one of these not-yet-checkable kinds. They are saved on the project and shown as "not checked yet".'),
   unsupported: z.array(z.string()).describe('Other wishes the catalog cannot express yet (e.g. school ratings), so the person knows they are not applied.'),
@@ -87,8 +83,8 @@ Paydirt can only use the fields in this catalog. Use field names and option valu
 ${catalogText()}
 
 Facts about the data that affect the criteria:
-- Zoning verdicts exist for one type only: sports_facility (indoor athletic space plus fields). For any other type, leave the zoning.sports_facility field out, add a pending item with key other_use_zoning and value "zoning that allows <the use>", and add a zone_kind preference with the kinds of zone that type usually goes in.
-- The kind of zone (zone_kind) is a rough stand-in, on record for county land in King and Pierce counties only. Use it as a preference, not a requirement, unless the person says a kind is a deal-breaker.
+- The "zoning" field checks whether zoning allows the project's development type (from municipal zoning rules read into Paydirt, the Washington State Zoning Atlas for common uses, or no-zoning rules outside Texas cities; sites whose rules aren't read yet come back as "unknown"). Use ["permitted", "conditional", "unknown"] so unread sites aren't hidden unless the person insists on permitted outright, and pair it with a "zoning" preference so permitted sites rank above conditional and unknown.
+- The kind of zone (zone_kind: residential, commercial, mixed, industrial, rural, resource) is a helpful broad signal across counties where zone names or atlas classes are on record. Use it as a preference, not a requirement, unless the person says a kind is a deal-breaker.
 - Household counts near a site exist at these income levels (thousands of dollars): ${INCOME_LEVELS.join(', ')}. Pick the level closest to what the person said.
 - "$200k+ households within 10 mi" is a straight-line count; a typical well-off suburb area has 40,000–90,000.
 - Assessed land value per acre ranges from under $20,000 (remote rural) to millions (urban).
@@ -165,9 +161,9 @@ function toSpec(draft) {
     if (p.field === 'owner_signals' && p.signal_points) params.points = Object.fromEntries(Object.entries(p.signal_points).filter(([, v]) => v != null));
     return { field: p.field, weight: p.weight, params, why: p.why };
   });
-  // No type means no "uses": normalizeSpec fills in its default, as it does for a project made by hand.
-  const uses = draft.use ? { uses: [{ use: draft.use, role: 'primary' }] } : {};
-  return normalizeSpec({ ...uses, areas: ['WA:King'], requirements, preferences, pending: draft.pending ?? [] });
+  const uses = draft.use ? { uses: [{ use: draft.use, role: 'primary' }] }
+    : draft.use_text ? { uses: [{ use: 'custom', label: draft.use_text, role: 'primary' }] } : {};
+  return normalizeSpec({ ...uses, areas: [], requirements, preferences, pending: draft.pending ?? [] });
 }
 
 export const _forTests = { get Draft() { return Draft; }, get InterviewTurn() { return InterviewTurn; }, toSpec: (d) => toSpec(d) };

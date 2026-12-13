@@ -13,24 +13,28 @@
   const unread = () => scoreUnread(project?.spec);
   const scoreChip = (s) => scoreChipRaw(s, { unread: unread() });
   const kindText = (p) => (p.zone_kind ? ` · ${catalog?.criteria?.zoneKinds?.[p.zone_kind] ?? p.zone_kind}` : '');
-  const fmtPin = (pin) => `${String(pin).slice(0, 6)}-${String(pin).slice(6)}`;
+  const fmtPin = (pin) => (/^\d{10}$/.test(String(pin ?? '')) ? `${String(pin).slice(0, 6)}-${String(pin).slice(6)}` : String(pin ?? ''));
   const siteTitle = (p) => p.address || (p.address_near ? `Near ${p.address_near}` : `Parcel ${fmtPin(p.pin)}`);
   // A Google search pre-filled with the address (or the parcel number and county when there is none).
   const COUNTY_TEXT = { 53033: 'King County WA', 53009: 'Clallam County WA' };
   const webSearchUrl = (p) => {
     const town = (p.city || p.postal_city || '').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-    const q = p.address ? `"${p.address}" ${town} WA` : `"${p.pin}" OR "${fmtPin(p.pin)}" ${COUNTY_TEXT[p.county_fips] ?? ''} parcel${p.address_near ? ` ${p.address_near}` : ''}`;
+    const q = p.address ? `"${p.address}" ${town}` : `"${p.pin}" OR "${fmtPin(p.pin)}" ${COUNTY_TEXT[p.county_fips] ?? ''} parcel${p.address_near ? ` ${p.address_near}` : ''}`;
     return `https://www.google.com/search?${new URLSearchParams({ q: q.replace(/\s+/g, ' ').trim() })}`;
   };
   // The facts a scanner needs, as at most three short labels: zoning, what's on the site, the owner.
   const SITE_PILL = [['closing-tenant', 'review', 'Closing tenant'], ['anchor-tenant', 'fail', 'Anchor tenant'], ['operating-business', 'fail', 'Business on site'],
     ['possible-empty-building', 'review', 'Empty building?'], ['vacant-land', 'pass', 'Vacant']];
-  // Zoning verdicts exist for one use (a sports facility). Only a project whose criteria check that use sees them;
-  // every other project sees the zone and is told its own use hasn't been read.
-  const checksSports = () => [...(project?.spec.requirements ?? []), ...(project?.spec.preferences ?? [])].some((x) => x.field === 'zoning.sports_facility');
-  const useText = () => (project?.spec.pending ?? []).find((x) => x.key === 'other_use_zoning')?.value?.replace(/^zoning that allows /i, '') ?? 'your use';
+  const useText = (c) => c?.projectUse?.phrase
+    ?? cand.project?.use?.phrase
+    ?? catalog?.criteria?.uses?.find((u) => u.key === project?.spec?.uses?.[0]?.use)?.phrase
+    ?? project?.spec?.uses?.[0]?.label
+    ?? (project?.spec?.pending ?? []).find((x) => x.key === 'other_use_zoning')?.value?.replace(/^zoning that allows /i, '')
+    ?? 'your use';
   function rowFacts(p) {
-    const out = checksSports() ? [`<span class="pill ${VERDICT_PILL[p.sports_verdict]}">${esc(VERDICT_SHORT[p.sports_verdict] ?? p.sports_verdict)}</span>`] : [];
+    const v = p.zoning_verdict ?? 'unknown';
+    const likely = p.zoning_verdict_basis === 'atlas' || p.zoning_verdict_basis === 'read';
+    const out = [`<span class="pill ${VERDICT_PILL[v] ?? 'unknown'}"${likely ? ' title="Likely — confirm in the current zoning code"' : ''}>${esc(VERDICT_SHORT[v] ?? v)}${likely && v !== 'unknown' ? ' · likely' : ''}</span>`];
     const site = SITE_PILL.find(([t]) => p.tags?.includes(t));
     if (site) out.push(`<span class="pill ${site[1]}">${site[2]}</span>`);
     const sig = p.signals.find((s) => /inherit/.test(s)) ? 'Inherited' : p.years_held >= 20 ? `Held ${Math.floor(p.years_held)}y` : p.signals.find((s) => /no market sale/.test(s)) ? 'No sale on record' : null;
@@ -371,7 +375,28 @@
       map.fitBounds(b, { padding: { top: vert, bottom: vert, left: side, right }, maxZoom: 15 });
     }
     renderCandidate(c);
-    api(`/api/candidates/${encodeURIComponent(pin)}/profile`).then((r) => renderProfile(r, pin)).catch((e) => { const el = $('ownOut'); if (el) el.textContent = e.message; });
+    api(`/api/candidates/${encodeURIComponent(pin)}/profile`).then((r) => { renderProfile(r, pin); if (detailFor === pin) renderAtlas(r.atlas); })
+      .catch((e) => { const el = $('ownOut'); if (el) el.textContent = e.message; });
+  }
+
+  const ATLAS_TONE = { permitted: 'pass', conditional: 'review', prohibited: 'fail', unknown: '' };
+  const ATLAS_WORD = { permitted: 'Permitted', conditional: 'Conditional', prohibited: 'Not permitted', unknown: 'Not on record' };
+  function renderAtlas(a) {
+    const el = $('cAtlas'); if (!el || !a) return;
+    const read = a.codeReadAt ? `as the atlas read ${esc(a.place)}’s code on ${esc(a.codeReadAt)}` : `as the atlas read ${esc(a.place)}’s code`;
+    const code = a.referenceUrl ? ` <a href="${esc(a.referenceUrl)}" target="_blank" rel="noopener">Check the code</a>.` : '';
+    const credit = `<p class="muted small" style="margin:6px 0 0">Source: <a href="${esc(a.source)}" target="_blank" rel="noopener">${esc(a.credit)}</a>. Illustrative, not an official reading of the code.</p>`;
+    if (!a.match) {
+      el.innerHTML = `<div style="margin-top:8px"><span class="lbl">Washington zoning atlas</span><p style="margin:4px 0 0;font-size:13px">The atlas has this parcel in zone <b>${esc(a.zone)}</b>${a.zoneName ? ` (${esc(a.zoneName)})` : ''}, ${read}, but the county records ${a.parcelZone ? `<b>${esc(a.parcelZone)}</b>` : 'no zone'}. The city may have rezoned since, so the atlas’s use list isn’t shown.${code}</p>${credit}</div>`;
+      return;
+    }
+    const uses = a.uses.map((u) => `<div class="bizRow"><span>${esc(u.label)}</span><span class="pill ${ATLAS_TONE[u.verdict] ?? ''}">${u.code === 'LA' ? 'Limited' : ATLAS_WORD[u.verdict]}</span></div>`).join('');
+    const num = (v) => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const std = a.standards.map((s) => `<dt>${esc(s.label)}</dt><dd>${num(s.value)}${s.unit ? ` ${esc(s.unit)}` : ''}</dd>`).join('');
+    el.innerHTML = `<div style="margin-top:8px"><span class="lbl">Washington zoning atlas · Likely</span>
+      <p style="margin:4px 0 6px;font-size:13px">Zone ${esc(a.zone)}${a.zoneName ? ` · ${esc(a.zoneName)}` : ''}${a.general ? ` · ${esc(a.general)}` : ''}, ${read}.${code}</p>
+      <div class="biz" data-taper="6">${uses}</div>${std ? `<dl>${std}</dl>` : ''}${credit}</div>`;
+    window.paydirtTaper?.apply(el);
   }
 
   // Cited web findings for a parcel (shared with the fit statement); running new research costs credits.
@@ -406,20 +431,33 @@
       ${c.hiddenBecause.length ? `<p class="warn" data-taper="2">Not in this project's results: ${c.hiddenBecause.map(esc).join('; ')}</p>` : ''}
       <section><h2>From the web <span class="lblish">Unverified</span></h2><div id="webOut" class="muted">Loading…</div>
         <div class="btnRow"><button type="button" id="cResearchBtn">Research this parcel</button><a class="btn paper" href="${esc(webSearchUrl(c))}" target="_blank" rel="noopener">Search Google ↗</a></div><p id="cResearchMsg" class="msg"></p></section>
-      <section><h2>Why it scores ${c.score}${unread() ? '*' : ''}</h2>${unread() ? `<p class="muted small">* Zoning for ${esc(useText())} hasn’t been read, so it is not part of this score.</p>` : ''}${Criteria.checklistHtml(project, c, catalog)}</section>
+      <section><h2>Why it scores ${c.score}${unread() ? '*' : ''}</h2>${unread() ? `<p class="muted small">* ${esc(window.paydirtScore.UNREAD_NOTE)}</p>` : ''}${Criteria.checklistHtml(project, c, catalog)}</section>
       <section><h2>On this site</h2>
         <div class="tagRow">${(c.tags ?? []).map((t) => `<span class="pill ${TAG_TONE[t] ?? ''}">${esc(TAG_TEXT[t] ?? t)}</span>`).join('') || '<span class="muted">No site tags.</span>'}</div>
         <dl><dt>Owner type</dt><dd>${esc(OWNER_TEXT[c.owner_type] ?? 'Unknown')}</dd><dt>Building value</dt><dd>${c.impr_value != null && c.acres ? `${fmt.usd(c.impr_value / c.acres)} per acre` : '—'}</dd></dl>
         ${c.businesses.length ? `<div class="biz" data-taper="7"><span class="lbl">Businesses here (${c.businesses.length}, from OpenStreetMap)</span>${c.businesses.map((b) => `<div class="bizRow"><span><b>${esc(b.label)}</b> <span class="muted">${esc(b.kind ?? '')}</span>${b.note ? `<br><span class="muted" style="font-size:12px">${esc(b.note)}</span>` : ''}</span><span class="pill ${b.status === 'closing' ? 'review' : b.status === 'anchor' ? 'fail' : ''}">${b.status === 'anchor' ? 'Anchor' : b.status === 'closing' ? 'Closing' : 'Open'}</span></div>`).join('')}</div>` : '<p class="muted" style="margin:0;font-size:13px">No businesses mapped on this parcel.</p>'}
       </section>
-      ${checksSports() ? `<section><h2>Zoning for a sports facility <span class="pill ${VERDICT_PILL[c.sports_verdict]}">${esc(VERDICT_LABEL[c.sports_verdict])}</span></h2>
-        <dl><dt>Zone</dt><dd>${c.zoning_basis === 'state-law' ? 'None (outside city limits)' : `${esc(c.zoning || '—')}${c.zone_name && c.zone_name !== c.zoning ? ` · ${esc(c.zone_name)}` : ''}`}</dd></dl>
-        <p style="margin:0;font-size:13px" data-taper="3">${esc(c.sports_note)}</p>
-        ${c.zoning_source ? `<p class="muted" style="font-size:12px;margin:0">Source: <a href="${esc(c.zoning_source)}" target="_blank" rel="noopener">${c.zoning_basis === 'state-law' ? 'Texas Local Government Code ch. 231' : c.zoning_basis === 'read' ? esc(titlePlace(c)) + ' zoning code' : c.city ? esc(where(c)) + ' use table' : c.county_fips === '53009' ? 'Clallam County Code' : 'King County Code Title 21A (updated Sep 9, 2026)'}</a>${c.zoning_basis === 'state-law' ? '. Texas counties can\u2019t zone, so land outside city limits has none.' : c.zoning_basis === 'read' ? '. Read from the code by Paydirt; no person has checked it yet.' : ', read Nov 2026.'} Confirm with the ${c.city ? 'city' : 'county'} before relying on it.</p>` : ''}
-        ${c.zoningRead ? `<div class="btnRow"><button type="button" id="cZoneReadBtn">Read ${esc(titlePlace(c))}'s zoning rules · ${c.zoningRead.credits} credits</button></div>
-          <p class="muted" style="font-size:12px;margin:0">Paydirt reads the code for all ${c.zoningRead.zones} zones here, once. Every site in ${esc(titlePlace(c))} gets its answer, with the code section.</p><p id="cZoneReadMsg" class="msg"></p>` : ''}</section>` : `<section><h2>Zoning</h2>
-        <dl><dt>Zone</dt><dd>${c.zoning_basis === 'state-law' ? 'None (outside city limits)' : `${esc(c.zoning || '—')}${c.zone_name && c.zone_name !== c.zoning ? ` · ${esc(c.zone_name)}` : ''}`}</dd></dl>
-        <p style="margin:0;font-size:13px">${c.zoning ? `Paydirt hasn't read ${esc(titlePlace(c))}'s rules for ${esc(useText())} yet.` : 'No zone on record for this site yet.'}</p></section>`}
+      ${(() => {
+        const v = c.zoning_verdict ?? 'unknown', basis = c.zoning_verdict_basis ?? 'unknown';
+        const likely = (basis === 'atlas' || basis === 'read') && v !== 'unknown';
+        const src = c.zoning_verdict_source;
+        const note = c.zoning_verdict_note || (c.zoning ? `Paydirt hasn't read ${titlePlace(c)}'s rules for ${useText(c)} yet.` : 'No zone on record for this site yet.');
+        const srcLabel = basis === 'state-law' ? 'Texas Local Government Code ch. 231'
+          : basis === 'atlas' ? `${titlePlace(c)} zoning code (via WA Zoning Atlas)`
+          : basis === 'read' ? `${titlePlace(c)} zoning code`
+          : c.city ? `${where(c)} use table` : c.county_fips === '53009' ? 'Clallam County Code' : 'King County Code Title 21A';
+        const srcTail = basis === 'state-law' ? '. Texas counties can\u2019t zone, so land outside city limits has none.'
+          : basis === 'atlas' ? '. Illustrative atlas reading; confirm in the current code before relying on it.'
+          : basis === 'read' ? '. Read from the code by Paydirt; no person has checked it yet.'
+          : '. Confirm with planning before relying on it.';
+        return `<section><h2>Zoning for ${esc(useText(c))} <span class="pill ${VERDICT_PILL[v] ?? 'unknown'}">${esc(VERDICT_LABEL[v] ?? v)}${likely ? ' · Likely' : ''}</span></h2>
+          <dl><dt>Zone</dt><dd>${basis === 'state-law' ? 'None (outside city limits)' : `${esc(c.zoning || '—')}${c.zone_name && c.zone_name !== c.zoning ? ` · ${esc(c.zone_name)}` : ''}`}</dd></dl>
+          <p style="margin:0;font-size:13px" data-taper="3">${esc(note)}</p>
+          ${src ? `<p class="muted" style="font-size:12px;margin:0">Source: <a href="${esc(src)}" target="_blank" rel="noopener">${esc(srcLabel)}</a>${srcTail}</p>` : ''}
+          ${c.zoningRead ? `<div class="btnRow"><button type="button" id="cZoneReadBtn">Read ${esc(titlePlace(c))}'s zoning rules · ${c.zoningRead.credits} credits</button></div>
+            <p class="muted" style="font-size:12px;margin:0">Paydirt reads the code for all ${c.zoningRead.zones} zones here for ${esc(useText(c))}, once. Every site in ${esc(titlePlace(c))} gets its answer, with the code section.</p><p id="cZoneReadMsg" class="msg"></p>` : ''}
+          <div id="cAtlas"></div></section>`;
+      })()}
       <section><h2>Owner signals</h2>
         <div data-taper="2">${c.signals.map((s) => `<span class="chip">${esc(s)}</span>`).join('') || '<span class="muted">None found.</span>'}</div>
         <dl><dt>Tax bill mailed to</dt><dd>${esc(c.mail_city_state || '—')}</dd>

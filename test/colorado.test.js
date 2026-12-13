@@ -36,6 +36,7 @@ test('a vacant Boulder parcel maps owner, mail, deed, values and county zone', (
   assert.equal(r.land_value, 250000);
   assert.equal(r.zoning, 'A');
   assert.equal(r.zone_name, 'Agricultural');
+  assert.equal(r.zoning_place, 'Boulder County');
   assert.equal(r.excluded, null);
   assert.equal(r.owner_type, 'llc');
   assert.ok(JSON.parse(r.tags).includes('vacant-land'));
@@ -77,6 +78,7 @@ test('inside a town the county map only names the town, and the row says its map
   assert.equal(boulderZone([], -105.168, 40.101), null);
   const r = boulderRow(base, [acct()], square, noTowns, { town: 'Longmont' });
   assert.equal(r.zoning, null);
+  assert.equal(r.zoning_place, null);
   assert.match(r.sports_note, /Longmont’s zoning map isn’t loaded yet/);
   assert.match(boulderRow(base, [acct()], square, noTowns).sports_note, /No zoning map/);
 });

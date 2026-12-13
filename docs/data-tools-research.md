@@ -9,7 +9,7 @@ Context: what a fit statement needs is in [fit-statement.md](fit-statement.md); 
 | Tool | What it is | WA coverage (King / Clallam) | Fit-statement areas | Price (public) | Can Paydirt store, show and resell it? | Verdict |
 |---|---|---|---|---|---|---|
 | **Regrid** | National parcel API + county files | **Yes / Yes** (counts and fill rates published) | Parcels, ownership, zoning code + standardized zoning, sales, footprints | API: 2,000 records/mo included, overage $0.10 (Standard) / $0.15 (Premium) per record; plan and county prices not public | API records may be stored (with conditions); store files: 1-year license, no "making available to third parties" | **Try first** (parcel backbone + zoning for new counties) |
-| **West Kite** | National property data API (records, owners, zoning, permits, site reports) | Unverified (coverage endpoint needs a key) | Ownership + owner research, zoning districts, permits, distress, site report | Free $15 credit; $49 / $199 / $349 per month; per-unit list prices | **No API data license found** | **Try second**, after a free coverage check and a license answer |
+| **West Kite** | National property data API (records, owners, zoning, permits, site reports) | **Yes / Yes** for parcels, owners and zoning (WA Zoning Atlas); permits Seattle only; no WA listings | Owner research (LLC → person), zoning districts + allowed uses, site facts, King tax foreclosures | Free $15 credit; $49 / $199 / $349 per month; per-unit list prices | **No API data license found** | **Try for owner research**; load the WA Zoning Atlas directly instead of buying it |
 | **Repliers** | MLS listings API | NWMLS supported; land listings unverified | Listings / for sale, listing history | $0 sample tier; $199–$399/mo per MLS | Only via an MLS license; no bulk storage; no resale | **Hold**: depends on the NWMLS broker path |
 | **Apify** | Scraping platform + third-party scrapers | n/a (depends on target site) | Listings (scraped), council minutes, news | Free $5/mo; $19 / $199 / $999 per month | Apify puts all legal risk on the user | **Narrow use only**: public-government pages, not listing sites |
 | **GA4** | Product analytics (for Paydirt's own app) | n/a | none (product analytics) | Free | n/a (no personal data may be sent) | **Fine, low priority** |
@@ -67,24 +67,56 @@ Context: what a fit statement needs is in [fit-statement.md](fit-statement.md); 
 - "Listings" is a `find` type but nothing documents what it returns — **unverified** ([API](https://westkite.com/api), [changes](https://westkite.com/docs/api/changes.md)).
 - Every source carries licence fields (`status`, `redistribution`, `attribution`, values like `open`, `unclear`, `permission`, `paid`) ([sources](https://westkite.com/docs/api/sources.md)). Useful for Paydirt's "every claim has a source" rule.
 
-**Coverage.** 141M properties across 2,609 counties ([home](https://westkite.com)). "A county not listed is not covered yet," and the list comes from `GET /v1/coverage`, which needs a key ([coverage](https://westkite.com/docs/api/coverage.md)). **King and Clallam coverage, and which fields exist there: unverified.**
+**Coverage (rechecked 2026-12-09).** 141M properties across 2,613 counties ([coverage](https://westkite.com/docs/api/coverage.md)). The per-county `GET /v1/coverage` needs a key, but the source catalog `GET /v1/sources` is free with no key ([coverage](https://westkite.com/docs/api/coverage.md)). Pulling `https://api.westkite.com/v1/sources?state=WA` on 2026-12-09 returned 404 sources (371 served, 23 registered). What it shows for Washington:
+- **Parcels and owners: King and Clallam both covered.** Statewide parcels come from the WA Department of Revenue parcel compilation (9,969,321 records loaded 2026-12-02), plus King County assessor sales and building records. The site's no-key try-it box returned the owner of record, lot size and property type for both county courthouse addresses (516 3rd Ave Seattle; 223 E 4th St Port Angeles). King's owner name came back, which King's own bulk files strip.
+- **Zoning: King and Clallam both covered**, from the WA Department of Commerce **Washington State Zoning Atlas (WAZA)**, 2024–25 edition: zoning districts on parcels in 37 counties including King (53033) and Clallam (53009), 3.5M records, refreshed every 90 days. A second WAZA source gives **zoning standards and allowed uses by district** for 278 WA cities and counties. City zoning maps are also loaded for Seattle and Bellevue. King County's unincorporated zoning and Kent and Renton are only "registered" (known, not served yet). WAZA sources: [feature service](https://services6.arcgis.com/tboeqGwETr5ppr5Q/arcgis/rest/services/WAZA_Prototype_Layers/FeatureServer/0), [item and terms](https://www.arcgis.com/home/item.html?id=743c0f2e1c1b4a438452c4d40ff53d74).
+- **State zoning overrides:** WA HB 1110 (middle housing) and HB 1337 (ADUs).
+- **Site facts for WA parcels** (West Kite-derived, 3.19M records): floodplain, wetland and upland acres, road and water frontage, landlocked flag. This overlaps Mireye Enrich and adds frontage and landlocked.
+- **Distress:** parcels in King County's current tax foreclosure cycle (124 records, public domain).
+- **Permits: Seattle only** (SDCI building permits, 193,033 records). Nothing for the rest of King County or for Clallam.
+- **Listings: none for WA.** The `find listings` type is "not a complete MLS feed" and covers only the public listing sources West Kite holds ([coverage](https://westkite.com/docs/api/coverage.md)); its public listings page is San Francisco only ([listings](https://westkite.com/listings)). No WA listing source is in the catalog.
+- **Owner research:** the WA business registry is among the 51 state registries it searches (terms "not recorded" in the catalog).
 
-**API.** REST/JSON at `api.westkite.com/v1`, OpenAPI 3.1, `Authorization: Bearer <key>` ([API](https://westkite.com/api), [docs](https://westkite.com/docs/api.md)). Rate limits 30 / 300 / 1,000 / 2,000 requests a minute by plan. Exports up to 100,000 rows as CSV or NDJSON, link valid 24 hours ([exports](https://westkite.com/docs/api/exports.md)). Per-call and monthly spend caps ([docs](https://westkite.com/docs/api.md)). Endpoints were replaced on 2026-11-22 ([changes](https://westkite.com/docs/api/changes.md)) — the API is young and moving.
+**Important for Paydirt:** most of West Kite's WA value comes from free public sources Paydirt could load itself. The biggest is the **Washington State Zoning Atlas**, statewide zoning districts *and* allowed uses, which goes straight at the "zoning is the bottleneck" problem in product-notes. Its terms (per the catalog): "illustrative", "as is", not an official citation of code, with credit to the Department of Commerce and its partners. That suits a "likely" zoning verdict that still gets verified against the code.
 
-**Pricing** ([pricing](https://westkite.com/pricing.md), [API pricing](https://westkite.com/docs/api/pricing.md)).
-- Free $0 with $15 credit; Starter $49/mo; Growth $199/mo; Pro $349/mo (half price on everything); Enterprise "talk to us". Plan fees count as included usage.
-- List prices: search, counts, catalog free; find rows $1 per 1,000; property records $10 per 1,000 (the [API page](https://westkite.com/api) says $0.01 per record — same thing); site/demographics report $0.05 each; owner research $0.10 per property; owner email $0.50, phone $1 per one found. Failed lookups free; credit never expires.
-
-**Terms.** **No API data license found.** The only legal page is the website [terms](https://westkite.com/terms), which bars republishing, selling or making derivative works from "site content" and doesn't say whether that covers API output. `/docs/api/terms.md`, `/api-terms` and `/legal` don't exist. API and enterprise agreements are "arranged by contacting the team" ([support](https://westkite.com/support)).
+**Terms.** **No API data license found.** The only legal page is the website [terms](https://westkite.com/terms), which bars republishing, selling or making derivative works from "site content" without saying whether that covers API output. `/docs/api/terms.md`, `/api-terms`, `/legal` and `/docs/api/data-licence.md` don't exist. API and enterprise agreements are "arranged by contacting the team" ([support](https://westkite.com/support)). Per source, the catalog records the *publisher's* terms. In WA most are "unclear: no terms published, served with credit to the publisher, no rights beyond that claimed". Some (Seattle zoning, King foreclosure parcels) are open. West Kite claims no rights of its own over public-record data, but that still isn't a license from West Kite.
 
 **Fit for Paydirt.**
-- Ownership and owner situation (Q1): owner research through state registries is the "real person behind the LLC" item the fit statement calls medium difficulty. $0.10 a property suits a shortlist (10–50 sites).
-- Zoning (Q2): zoning districts from city maps, a second source to check assessor codes that lag rezones.
-- Permits (Q3/Q4): building permits for competition and "what's being built nearby".
-- Physical constraints and incentives (Q1/Q4): site report at $0.05 — overlaps Mireye Enrich ($0.02) and adds incentives.
+- Ownership and owner situation (Q1): owner research through state registries, deeds and SEC filings is the "real person behind the LLC" item the fit statement calls medium difficulty. At $0.10 a property it suits a shortlist (10–50 sites). This is the part Paydirt can't easily do itself.
+- Zoning (Q2): WAZA districts and allowed uses. Better loaded directly from the state (free) than bought per call.
+- Permits (Q3/Q4): useful in Seattle only for now.
+- Physical constraints (Q1): WA site facts and the site report overlap Mireye Enrich. Frontage, landlocked and incentives are additions.
 - Pricing shape (per record, per report, spend caps, MCP) matches Paydirt's credits and spend-guard model.
 
-**Risks.** No storage or resale terms; young API with breaking changes; WA coverage unknown; contact data on private owners raises the privacy issues already flagged in product-notes (intel network).
+**Risks.** No storage or resale terms from West Kite itself. The API is young and changes often (endpoints replaced 2026-11-22; docs updated almost daily). Permits and listings are thin in WA. Contact data on private owners raises the privacy issues already flagged in product-notes (intel network).
+
+### West Kite source catalog by state (2026-12-09)
+
+West Kite's source catalog is free and needs no key (`https://api.westkite.com/v1/sources?state=XX`). It names every public source West Kite loads, with the source's URL, licence and record count. That makes it a free map of public data Paydirt could load itself. Below: what it holds for the states where Paydirt has projects, limited to land-relevant sources.
+
+**Washington** (404 sources): see above. Parcels and owners statewide (Department of Revenue); WA Zoning Atlas zoning and allowed uses in 37 counties including King and Clallam; Seattle and Bellevue city zoning maps; Seattle permits only; King tax-foreclosure parcels; WA parcel site facts. Scope for loading the atlas: [plans/2026-12-09-wa-zoning-atlas-scope.md](plans/2026-12-09-wa-zoning-atlas-scope.md).
+
+**Texas** (639 sources; Paydirt has Dallas, Tarrant, Collin, Denton, Parker, Kaufman, Hunt, Hood, Ellis, Rockwall, Grayson):
+- *Zoning:* city zoning maps served for Dallas, Fort Worth, Plano, Frisco, McKinney, Allen, Arlington, Garland, Irving, Lewisville, Carrollton and Richardson. Paydirt today has only the appraisal district's zoning name inside cities, so these are free layers to add to `ZONE_LAYERS` (Dallas: [base zoning](https://www.dallasopendata.com/), Fort Worth CFW Zoning, and others). Also "registered" (known, not loaded): a **Texas Zoning Atlas – DFW 2024** download ([Mercatus](https://mercatus.org/state-and-regional-zoning-atlas-datasets)), Dallas and Fort Worth future land use maps, and Texas SB 15 / SB 840 (2025) state overrides of local zoning.
+- *Permits:* Dallas (2.0M records), Fort Worth ([development permits](https://services5.arcgis.com/3ddLCBXe1bRt7mzj/arcgis/rest/services/CFW_Open_Data_Development_Permits_View/FeatureServer/0), 1.2M), Arlington, City of Denton, unincorporated Denton County, and Collin CAD permits for Collin County cities ([data.texas.gov](https://data.texas.gov/d/82ee-gbj5)). These are free public feeds for Q3/Q4 competition and "what's being built nearby".
+- *Distress:* Linebarger tax-foreclosure sale listings for Dallas, Tarrant, Ellis and Rockwall are registered but not loaded ([taxsales.lgbs.com](https://taxsales.lgbs.com/), "informational purposes only").
+- *Parcels and site facts:* statewide parcel compilation (TxGIO, 20.7M); WK-derived parcel site facts (flood, wetland, upland acres, frontage).
+
+**North Carolina** (444 sources; Paydirt has Wake):
+- *Zoning:* Wake County and its 13 towns are only **registered**. Paydirt already loads these from Wake County GIS (`src/carolina.js`), so Paydirt is ahead of West Kite here. The North Carolina Zoning Atlas is listed as "not covered".
+- *Permits:* Wake County ([building permits](https://maps.wake.gov/arcgis/rest/services/Inspections/Building_Permits/MapServer/0), 147k) and City of Raleigh ([permits](https://services.arcgis.com/v400IkDOw1ad7Yad/arcgis/rest/services/Building_Permits/FeatureServer/0), 183k). Free feeds Paydirt doesn't use yet.
+- *Sales:* Wake County latest sale per parcel (359k).
+
+**Colorado** (428 sources; no Colorado county in Paydirt's code yet):
+- *Parcels:* statewide public parcel compilation ([Colorado Public Parcels](https://gis.colorado.gov/public/rest/services/Address_and_Parcel/Colorado_Public_Parcels/FeatureServer/0), 4.0M). Assessor sales for Denver, Boulder, Douglas, Larimer and El Paso counties.
+- *Zoning:* served for the Front Range: unincorporated Adams, Arapahoe, Boulder, Douglas, Jefferson, Larimer and Weld counties, plus Aurora, Arvada, Boulder, Centennial, Englewood, Fort Collins, Greeley, Lakewood, Littleton, Longmont, Loveland, Pueblo, Westminster, Castle Rock and Parker. El Paso County is consolidated (Colorado Springs and Monument), as are Mesa County and Grand Junction. Registered: **DRCOG regional zoning** for metro Denver ([DRCOG](https://data.drcog.org/MapDetail/zoning), CC BY 3.0) and a Colorado Zoning Atlas Denver-area 2025 download ([zoningatlas.org](https://www.zoningatlas.org/colorado)).
+- *Permits:* Denver and City of Boulder only.
+- *Distress:* Douglas County tax lien certificates.
+
+**Takeaways for Paydirt.**
+1. West Kite's catalog is a free source directory. Its licence notes ("no terms published, credited to the publisher") are a useful first read on each source's terms.
+2. Zoning atlases exist for WA (statewide, live service), DFW and Denver (downloads, fields and terms unverified). Each is worth a scope like the WA one.
+3. Permit feeds for Dallas, Fort Worth, Denton, Collin, Wake and Raleigh are free. They're the cheapest start on competition and pipeline evidence in the markets Paydirt already sells.
 
 ## 3. Repliers (MLS listings API)
 
@@ -181,7 +213,8 @@ Most likely meaning: tools that measure a site — earthwork cut/fill, usable ac
 
 **Try first**
 1. **Regrid** — the cheapest route to a national parcel backbone with a zoning code on nearly every parcel, and the only vendor with *published* King and Clallam coverage. Next step: ask Regrid sales (a) the county-file and bulk prices for WA, (b) in writing, whether a SaaS may show parcel attributes to paying customers per county and keep cached data, and (c) Premium vs Standard plan price. Use the 30-day sandbox to compare its King zoning against Paydirt's hand-read tables.
-2. **West Kite** — best match for the hard Q1 items (owner behind the LLC, permits, zoning districts) at shortlist scale, priced like Paydirt's own credits. Next step: a free key (the user signs up, not an agent) to call `GET /v1/coverage?state=WA`, then email the team for an API data license covering storage and display to customers. Don't build on it until that license exists.
+2. **West Kite** — use it for what Paydirt can't easily build: owner research (the person behind the LLC) on shortlisted sites, at $0.10 a property. King and Clallam parcels and zoning are confirmed (rechecked 2026-12-09). Before relying on it, email the team for an API data license covering storage and display to customers. The user signs up for any key, not an agent.
+2a. **Washington State Zoning Atlas (found through West Kite's source catalog)** — load it directly and for free: zoning districts in 37 counties including King and Clallam, plus allowed uses by district for 278 cities and counties. It's the fastest route past hand-reading zoning tables. Check its ArcGIS item terms (illustrative, as is, credit Commerce and partners) before showing it to customers.
 
 **Conditional**
 3. **Repliers** — only once the NWMLS broker partnership defines who the licensee is and whether Paydirt customers count as "clients". It's the integration layer for that deal, not a way around it.

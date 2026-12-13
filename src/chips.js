@@ -1,5 +1,6 @@
 import { PREFERENCE_FIELDS, SIGNAL_LABELS, TAG_LABELS, PENDING, normalizeSpec } from './spec.js';
 import { ZONE_KINDS } from './zoneKind.js';
+import { CLIENT_USES } from './uses.js';
 
 // The criteria bar: each chip is a plain-language view over the stored spec. A chip owns a fixed set of
 // requirement fields (its Must part: hides sites) and preference fields (its Nice part: ranks sites).
@@ -7,7 +8,7 @@ import { ZONE_KINDS } from './zoneKind.js';
 export const CHIPS = [
   { key: 'size', label: 'Size', standard: true, must: ['acres'], nice: ['acres'] },
   { key: 'where', label: 'Where', standard: true, must: ['area', 'jurisdiction'], nice: [] },
-  { key: 'zoning', label: 'Zoning allows your use', standard: true, must: ['zoning.sports_facility'], nice: ['zoning.sports_facility'] },
+  { key: 'zoning', label: 'Zoning allows your use', standard: true, must: ['zoning'], nice: ['zoning'] },
   { key: 'zonekind', label: 'Kind of zone', standard: false, must: ['zone_kind'], nice: ['zone_kind'] },
   { key: 'site', label: "What's on the site", standard: true, must: ['vacant', 'tags_exclude'], nice: ['vacancy', 'business_on_site'] },
   { key: 'sell', label: 'Likely to sell', standard: true, must: ['owner_signals'], nice: ['owner_signals'] },
@@ -49,20 +50,25 @@ export function specToChips(spec) {
 
 // Apply one chip's edit to a spec and return the new (normalized) spec.
 // edit = { must: { field: value } | null, nice: { importance, params: { field: params } } | null }
+const alias = (f) => (f === 'zoning.sports_facility' ? 'zoning' : f);
+const aliasObj = (o) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [alias(k), v])) : null);
+
 export function applyChipEdit(spec, key, edit = {}) {
   const def = BY_KEY[key];
   if (!def) throw Object.assign(new Error(`Unknown criterion "${key}".`), { status: 400 });
-  const next = structuredClone(spec);
+  const next = normalizeSpec(structuredClone(spec)).spec;
+  const mustIn = aliasObj(edit.must);
+  const niceParamsIn = aliasObj(edit.nice?.params);
 
-  const newReqs = Object.entries(edit.must ?? {})
+  const newReqs = Object.entries(mustIn ?? {})
     .filter(([f]) => def.must.includes(f))
-    .map(([field, value]) => ({ field, value, why: whyFor(spec.requirements, field) }));
+    .map(([field, value]) => ({ field, value, why: whyFor(next.requirements, field) }));
   next.requirements = replaceOwned(next.requirements, def.must, newReqs);
 
   const oldPrefs = next.preferences.filter((p) => def.nice.includes(p.field));
   let newPrefs = [];
   if (edit.nice && def.nice.length) {
-    const fields = Object.keys(edit.nice.params ?? {}).filter((f) => def.nice.includes(f));
+    const fields = Object.keys(niceParamsIn ?? {}).filter((f) => def.nice.includes(f));
     const useFields = fields.length ? fields : (oldPrefs.length ? oldPrefs.map((p) => p.field) : def.nice);
     const oldTotal = oldPrefs.reduce((a, p) => a + p.weight, 0);
     const reweigh = !oldPrefs.length || (edit.nice.importance && edit.nice.importance !== importanceOf(oldTotal));
@@ -73,7 +79,7 @@ export function applyChipEdit(spec, key, edit = {}) {
       if (!reweigh && old) weight = old.weight;
       else if (old && oldTotal > 0) weight = Math.round((old.weight / oldTotal) * total);
       else weight = Math.round(total / useFields.length);
-      const params = { ...(PREFERENCE_FIELDS[field].params), ...(old?.params ?? {}), ...(edit.nice.params?.[field] ?? {}) };
+      const params = { ...(PREFERENCE_FIELDS[field].params), ...(old?.params ?? {}), ...(niceParamsIn?.[field] ?? {}) };
       return { field, weight, params, why: old?.why ?? '' };
     });
   }
@@ -107,4 +113,5 @@ export const CHIP_CATALOG = {
   signals: SIGNAL_LABELS,
   tags: TAG_LABELS,
   zoneKinds: ZONE_KINDS,
+  uses: CLIENT_USES,
 };

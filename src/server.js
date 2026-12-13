@@ -13,7 +13,7 @@ import { newId } from './ids.js';
 
 const CHECK_CREDITS = 1; // the buildable check on one site
 import { specToChips, applyChipEdit, CHIP_CATALOG } from './chips.js';
-import { previewCount, listProjects, getProject, createProject, updateProject, projectHistory, reviewParcel, setSaved, orgSaved, projectCandidates, projectCandidate, REVIEW_STATUSES } from './projects.js';
+import { previewCount, listProjects, getProject, createProject, updateProject, archiveProject, projectHistory, reviewParcel, setSaved, orgSaved, projectCandidates, projectCandidate, REVIEW_STATUSES } from './projects.js';
 import { ensureUser } from './identity.js';
 import { REQUIREMENT_FIELDS, PREFERENCE_FIELDS, SIGNAL_LABELS, TAG_LABELS } from './spec.js';
 import { draftFromText, interviewTurn, hasClaude } from './compiler.js';
@@ -26,6 +26,7 @@ import { draftAdvice } from './advice.js';
 import { getOutreach, setContact, logOutreach, removeOutreach } from './outreach.js';
 import { countyOf } from './counties.js';
 import { atlasFor } from './zoneAtlas.js';
+import { projectUseInfo } from './uses.js';
 import { coverage, countyList, listRequests, requestArea, AREA_KINDS, AREA_STATUSES } from './areas.js';
 import { quote, unlockCounty, listUnlocks, creditBalance, resolvePlace, SIZES } from './unlock.js';
 import { listAreas, addArea, removeArea, areaLabel, areaFilter } from './projectAreas.js';
@@ -115,6 +116,10 @@ app.put('/api/projects/:id', wrap(async (req, res) => {
   const saved = await updateProject(p.id, { ...body, spec: specFrom(p, body) }, req.user, body.chip ? 'chip' : sourceOf(body));
   res.json({ ...withChips(saved), history: await projectHistory(p.id) });
 }));
+app.delete('/api/projects/:id', wrap(async (req, res) => {
+  await archiveProject(req.params.id, req.user.orgUid);
+  res.json({ ok: true });
+}));
 app.post('/api/projects/:id/preview', wrap(async (req, res) => {
   const p = await projectOr404(req.params.id, req);
   res.json({ count: await previewCount(p, specFrom(p, req.body) ?? p.spec, { hidePassed: req.body?.hidePassed !== false }) });
@@ -136,10 +141,13 @@ app.get('/api/projects/:id/candidates/:pin', wrap(async (req, res) => {
   if (!c) throw httpError(404, 'Parcel not found.');
   if (!c.address) c.address_near = await nearRoad(c.pin); // no address: name the closest road (cached)
   const enr = await one('SELECT raw_json, created_at FROM enrichments WHERE parcelnumb = ? ORDER BY id DESC LIMIT 1', [c.pin]);
-  // Offer to read the zoning rules only where we hold a zone code and nobody has read this place yet.
-  const sports = [...p.spec.requirements, ...p.spec.preferences].some((x) => x.field === 'zoning.sports_facility');
-  const zr = sports && c.zoning && (c.sports_verdict ?? 'unknown') === 'unknown' && c.county_fips !== '53033' ? await readingStatus(c.county_fips, c.city) : null;
-  res.json({ ...c, countyName: countyOf(c.county_fips)?.name ?? null, zoningRead: zr && zr.canRead && !zr.read ? { credits: zr.credits, zones: zr.zones.length } : null, keyFields: KEY_FIELDS, checkCredits: CHECK_CREDITS, enrichment: enr ? { fields: JSON.parse(enr.raw_json).fields ?? {}, created_at: enr.created_at } : null });
+  // Offer to read the zoning rules for this project's use wherever we hold a zone code and nobody has read the code yet.
+  const useInfo = projectUseInfo(p.spec);
+  const canCheckRead = useInfo.key && c.zoning && !['state-law', 'confirmed', 'read'].includes(c.zoning_verdict_basis);
+  const zr = canCheckRead ? await readingStatus(c.county_fips, c.city, useInfo.key, c.zoning_place) : null;
+  res.json({ ...c, projectUse: { key: useInfo.key, label: useInfo.label, phrase: useInfo.phrase }, countyName: countyOf(c.county_fips)?.name ?? null,
+    zoningRead: zr && zr.canRead && !zr.read ? { credits: zr.credits, zones: zr.zones.length } : null,
+    keyFields: KEY_FIELDS, checkCredits: CHECK_CREDITS, enrichment: enr ? { fields: JSON.parse(enr.raw_json).fields ?? {}, created_at: enr.created_at } : null });
 }));
 app.patch('/api/projects/:id/reviews/:pin', wrap(async (req, res) => {
   const p = await projectOr404(req.params.id, req);
@@ -196,12 +204,13 @@ app.get('/api/projects/:id/fit', wrap(async (req, res) => {
   res.json({ project: { id: p.id, name: p.name, version: p.spec_version }, statements: out });
 }));
 
-// ---------- Read a place's zoning rules from its code (stored once, shared; costs credits the first time) ----------
+// ---------- Read a place's zoning rules from its code (stored once per use, shared; costs credits the first time) ----------
 app.post('/api/projects/:id/zoning/:pin', wrap(async (req, res) => {
   const p = await projectOr404(req.params.id, req);
   const c = await projectCandidate(p, req.params.pin);
   if (!c) throw httpError(404, 'Parcel not found.');
-  res.json(await readZoning(req.user, { fips: c.county_fips, city: c.city }));
+  const useInfo = projectUseInfo(p.spec);
+  res.json(await readZoning(req.user, { fips: c.county_fips, city: c.city, place: c.zoning_place, use: useInfo.key, useLabel: useInfo.phrase, useDesc: useInfo.zoningDesc }));
 }));
 
 // ---------- Web research on one parcel (cited findings; costs credits) ----------

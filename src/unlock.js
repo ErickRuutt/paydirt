@@ -150,7 +150,7 @@ export async function unlockCounty(user, { place, minAcres, projectId }) {
 const COLS = ['pin', 'address', 'city', 'postal_city', 'zip', 'acres', 'zoning', 'sports_verdict', 'sports_note', 'zoning_source', 'present_use',
   'land_value', 'impr_value', 'mail_address', 'mail_city_state', 'absentee', 'out_of_state', 'lat', 'lng', 'geometry_json',
   'years_held', 'years_since_transfer', 'signals', 'excluded', 'tags', 'businesses', 'owner_type', 'current_use', 'county_fips',
-  'zone_name', 'zoning_basis', 'owner_name', 'deed_date'];
+  'zone_name', 'zoning_basis', 'owner_name', 'deed_date', 'zoning_place'];
 
 // Replace a county's rows in one transaction, so a failed load leaves the old rows in place.
 export async function loadCounty(fips, minAcres) {

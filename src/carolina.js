@@ -106,7 +106,7 @@ export function wakeRow(a, geometry, towns, zone = null) {
     pin: `37183-${String(a.PIN_NUM).trim()}`, address: clean(a.SITE_ADDRESS), city: town.city, postal_city: postal, zip: clean(a.ZIPNUM)?.slice(0, 5) ?? null, acres,
     zoning: zone?.code ?? null, zone_name: zone?.name ?? null, sports_verdict: 'unknown',
     sports_note: zone ? `${zone.place}’s zoning has not been read for this use yet.` : 'No zoning map covers this parcel yet.',
-    zoning_source: null, zoning_basis: null,
+    zoning_source: null, zoning_basis: null, zoning_place: zone?.place ?? null,
     present_use: clean(a.LAND_CLASS_DECODE), land_value: land, impr_value: impr,
     mail_address: mailAddress, mail_city_state: mail ? `${mail.city} ${mail.state}` : null,
     absentee, out_of_state: outOfState, lat, lng,

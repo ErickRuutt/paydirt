@@ -70,3 +70,36 @@ test('a project that does not check sports zoning never gets sports zoning verdi
   assert.match(zoning.finding, /agritourism/);
   assert.equal(s.overall.key, 'evidence');
 });
+
+test('a housing project resolves WA Zoning Atlas verdicts end-to-end as likely, and holds back mismatched zones', async () => {
+  const housing = { ...live, spec: normalizeSpec({
+    uses: [{ use: 'multifamily', role: 'primary' }],
+    requirements: [{ field: 'zoning', value: ['permitted', 'conditional'] }],
+    preferences: [{ field: 'zoning', weight: 50 }],
+  }).spec };
+  // A King County parcel whose zone matches the atlas and permits residential.
+  const matchRow = await one(`SELECT c.pin FROM candidates c JOIN zone_atlas za ON za.jurisdiction = c.atlas_jurisdiction AND za.zone = c.atlas_zone
+    WHERE c.excluded IS NULL AND upper(c.zoning) = upper(za.zone) AND za.uses->>'residential' = 'P' ORDER BY c.pin LIMIT 1`);
+  assert.ok(matchRow, 'dev database has a WA Zoning Atlas residential-permitted parcel');
+  const cand = await projectCandidate(housing, matchRow.pin);
+  assert.equal(cand.zoning_verdict, 'permitted');
+  assert.equal(cand.zoning_verdict_basis, 'atlas');
+  const s = await fitStatement(housing, cand);
+  const z = s.sections[1].findings.find((f) => f.key === 'zoning');
+  assert.equal(z.verdict, 'favorable');
+  assert.equal(z.basis, 'likely');
+  assert.ok(z.sources.some((src) => /Washington State Zoning Atlas/.test(src.label)));
+
+  // A parcel whose county zone differs from the atlas's 2024 zone: atlas verdict must be held back.
+  const diffRow = await one(`SELECT c.pin FROM candidates c JOIN zone_atlas za ON za.jurisdiction = c.atlas_jurisdiction AND za.zone = c.atlas_zone
+    WHERE c.excluded IS NULL AND c.zoning IS NOT NULL AND c.zoning <> za.zone
+      AND regexp_replace(upper(c.zoning), '[\\s\\-,/()]', '', 'g') <> regexp_replace(upper(za.zone), '[\\s\\-,/()]', '', 'g')
+      AND NOT (upper(regexp_replace(c.zoning, '\\s+', '', 'g')) LIKE upper(regexp_replace(za.zone, '\\s+', '', 'g')) || '-%')
+    ORDER BY c.pin LIMIT 1`);
+  assert.ok(diffRow, 'dev database has a parcel whose zone changed since the 2024 atlas');
+  const diffCand = await projectCandidate(housing, diffRow.pin);
+  assert.equal(diffCand.zoning_verdict, 'unknown');
+  const ds = await fitStatement(housing, diffCand);
+  assert.equal(ds.sections[1].findings.find((f) => f.key === 'zoning').verdict, 'unknown');
+  assert.match(ds.sections[1].findings.find((f) => f.key === 'zoning').finding, /rezoned/);
+});
