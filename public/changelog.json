@@ -1,6 +1,21 @@
 [
   {
     "date": "2026-12-13",
+    "title": "A public page for managed services",
+    "status": "live",
+    "changes": [
+      {
+        "what": "A new public page, services.html, explains Paydirt's managed services: four site readiness packages (title and legal, the ground, utilities and access, zoning and the approval path), a managed search, and land consulting. It needs no sign-in.",
+        "why": "Every site report ends with a list of items Paydirt hasn't checked. This page offers to close those questions for a buyer before they make an offer, and it gives people outside the tool something to read about Paydirt."
+      },
+      {
+        "what": "The page says plainly what the service is not: not a brokerage, not legal advice, not our own lab or survey crew, and not a guarantee.",
+        "why": "Licensed firms do the title, environmental and survey work. A buyer should know who signs each answer before paying for it."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-13",
     "title": "What Washington's zoning allows, from the state's zoning atlas",
     "status": "live",
     "changes": [

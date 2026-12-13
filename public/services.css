@@ -1,0 +1,137 @@
+/* Paydirt public site: the managed services page.
+   Stands alone: it shares the brand's colors and typefaces with the app but none of its stylesheet,
+   so app redesigns never move this page. Structure borrows from Terrane Labs' Field Guide: a strata band,
+   small eyebrow labels, and one entry per subject. */
+:root {
+  --paper: #F6F2EA; --sheet: #FCFBF8; --fill: #EAE3D5; --line: #E2DACB; --line-strong: #C9BFA9;
+  --ink: #1F1711; --ink-2: #5C4D40; --ink-3: #877666;
+  --loam: #2B1D14; --cacao: #5C3D20; --fir: #1B4D38; --fir-hover: #143C2B; --on-fir: #F8F5EE;
+  --gold: #B58B24; --gilt: #D9B24C; --red: #A4452A;
+  --display: 'Newsreader', Georgia, serif;
+  --text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --wrap: 1080px; --gutter: 24px; --radius: 10px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 18px/1.6 var(--text); }
+a { color: var(--fir); text-underline-offset: 3px; }
+a:hover { color: var(--fir-hover); }
+:focus-visible { outline: 3px solid var(--gilt); outline-offset: 3px; }
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Top bar */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 20px; padding-bottom: 20px; }
+.wordmark { font: 800 24px/1 var(--text); letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
+.wordmark span { color: var(--gold); }
+.top nav { display: flex; align-items: center; gap: 20px; font-size: 16px; }
+.top nav a { color: var(--ink-2); text-decoration: none; }
+.top nav a:hover { color: var(--ink); text-decoration: underline; }
+
+/* The strata band: ground, clay, gold, growth */
+.strata { display: flex; height: 10px; }
+.strata i { flex: 1; }
+.strata i:nth-child(1) { background: var(--loam); }
+.strata i:nth-child(2) { background: var(--cacao); }
+.strata i:nth-child(3) { background: var(--gilt); }
+.strata i:nth-child(4) { background: var(--fir); }
+
+.eyebrow { margin: 0 0 12px; font: 600 13px/1.3 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 500; letter-spacing: -0.01em; text-wrap: balance; }
+h1 { font-size: clamp(38px, 6vw, 64px); line-height: 1.05; }
+h2 { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.15; }
+h3 { font-size: 24px; line-height: 1.2; }
+p { margin: 0; }
+.lede { max-width: 40em; font-size: clamp(19px, 2vw, 22px); line-height: 1.5; color: var(--ink-2); }
+
+.btn { display: inline-block; padding: 14px 22px; border-radius: var(--radius); background: var(--fir); color: var(--on-fir); font: 600 18px/1.2 var(--text); text-decoration: none; }
+.btn:hover { background: var(--fir-hover); color: var(--on-fir); }
+.btn.quiet { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line-strong); }
+.btn.quiet:hover { background: var(--fill); color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+
+/* Hero */
+.hero { padding-top: 56px; padding-bottom: 64px; }
+.hero h1 { max-width: 15em; }
+.hero .lede { margin-top: 20px; }
+
+section { padding: 64px 0; }
+section + section { border-top: 1px solid var(--line); }
+.head { max-width: 44em; margin-bottom: 32px; }
+.head p:not(.eyebrow) { margin-top: 12px; color: var(--ink-2); }
+
+/* Where the tool stops: a site report's open items */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+.report { background: var(--sheet); border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; }
+.report header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 20px; background: var(--loam); color: var(--on-fir); }
+.report header b { font: 500 20px/1.2 var(--display); }
+.report header span { font: 500 13px/1.3 var(--mono); color: #CDBFA9; }
+.report ul { margin: 0; padding: 0; list-style: none; }
+.report li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 14px 20px; border-top: 1px solid var(--line); }
+.report li:first-child { border-top: 0; }
+.report li b { font-weight: 600; }
+.report li small { grid-column: 1 / -1; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.tag { align-self: start; padding: 3px 10px; border-radius: 999px; font: 600 12px/1.5 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.tag.known { background: #DCE8DF; color: #1F4D36; }
+.tag.open { background: #F1E4BF; color: #6B4A0E; }
+.report footer { padding: 12px 20px; border-top: 1px solid var(--line); background: var(--fill); font-size: 15px; color: var(--ink-2); }
+.points { margin: 0; padding: 0; list-style: none; display: grid; gap: 20px; }
+.points li { padding-left: 20px; border-left: 4px solid var(--gilt); }
+.points b { display: block; font-weight: 600; }
+.points span { color: var(--ink-2); }
+
+/* Field-guide entries: one per readiness package */
+.entries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.entry { display: flex; flex-direction: column; gap: 14px; padding: 24px; background: var(--sheet); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.entry .no { font: 600 13px/1 var(--mono); letter-spacing: 0.1em; color: var(--gold); }
+.entry p { color: var(--ink-2); }
+.entry dl { margin: 0; display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.entry dt { font: 600 12px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+.entry dd { margin: 2px 0 0; font-size: 16px; line-height: 1.45; }
+
+/* Two wider offers */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.offer { padding: 28px; border-radius: var(--radius); background: var(--loam); color: var(--on-fir); }
+.offer .eyebrow { color: var(--gilt); }
+.offer p { margin-top: 12px; color: #DDD2C0; }
+.offer ul { margin: 16px 0 0; padding-left: 20px; color: #DDD2C0; }
+.offer li + li { margin-top: 6px; }
+
+/* How it works */
+.steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; counter-reset: step; }
+.steps li { counter-increment: step; padding-top: 16px; border-top: 4px solid var(--ink); }
+.steps li::before { content: counter(step, decimal-leading-zero); display: block; margin-bottom: 8px; font: 600 13px/1 var(--mono); letter-spacing: 0.1em; color: var(--ink-3); }
+.steps b { display: block; font: 500 22px/1.2 var(--display); }
+.steps span { display: block; margin-top: 8px; color: var(--ink-2); }
+
+/* Plain limits */
+.limits { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; }
+.limits li { padding-left: 20px; border-left: 4px solid var(--red); color: var(--ink-2); }
+.limits b { color: var(--ink); font-weight: 600; }
+
+/* Closing call */
+.close { background: var(--fill); }
+.close .wrap { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+.close p { margin-top: 12px; color: var(--ink-2); }
+.close .actions { margin-top: 0; justify-content: flex-end; }
+
+.foot { padding: 28px 0 40px; font-size: 15px; color: var(--ink-3); }
+.foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+@media (max-width: 820px) {
+  :root { --gutter: 16px; }
+  body { font-size: 17px; }
+  .hero { padding-top: 36px; padding-bottom: 44px; }
+  section { padding: 44px 0; }
+  .split, .entries, .pair, .steps, .limits, .close .wrap { grid-template-columns: minmax(0, 1fr); }
+  .close .actions { justify-content: flex-start; }
+  .top nav .hideSm { display: none; }
+}
+@media print {
+  .top nav, .actions, .strata { display: none; }
+  body { background: #fff; font-size: 12pt; }
+  .offer { background: #fff; color: var(--ink); border: 1px solid var(--line-strong); }
+  .offer p, .offer ul { color: var(--ink-2); }
+  section { padding: 24px 0; break-inside: avoid; }
+}
