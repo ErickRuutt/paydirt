@@ -1144,3 +1144,16 @@ dialog.modal::backdrop { background: var(--dim); backdrop-filter: blur(2px); }
   .fit-doc { border: 0; padding: 0; box-shadow: none; }
   body { background: #fff; color: #111; }
 }
+
+/* Open map: no project chosen. The project-only controls step aside; rows carry no score until a use is picked. */
+#projectBar.open-mode .seg, #projectBar.open-mode #verPill, #projectBar.open-mode #openAreasBtn { display: none; }
+#projectBar.open-mode #projMenuBtn { pointer-events: none; }
+#projectBar.open-mode #projMenuBtn svg { display: none; }
+select.chip-btn { appearance: none; -webkit-appearance: none; padding-right: 26px; max-width: 230px; text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 14px) 13px, calc(100% - 9px) 13px; background-size: 5px 5px; background-repeat: no-repeat; }
+.p-row.plain { grid-template-columns: minmax(0, 1fr) 28px; }
+.p-row.plain .p-row-score { display: none; }
+.p-row.plain .p-row-title, .p-row.plain .p-row-meta { grid-column: 1; }
+.p-row.plain .p-row-star { grid-column: 2; }
+.p-row.county .p-row-title, .p-row.county .p-row-meta { grid-column: 1 / 3; }

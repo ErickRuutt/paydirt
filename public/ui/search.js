@@ -4,7 +4,7 @@
 import { api, esc, titleCase, fmtPin, toast } from './api.js';
 import { state, emit } from './state.js';
 import { openDossier } from './dossier.js';
-import { flyToBounds } from './mapView.js';
+import { flyToBounds, flyToCounty, countiesInView } from './mapView.js';
 
 let seq = 0, timer, items = [], active = -1, last = null;
 
@@ -63,7 +63,7 @@ function render(r) {
   const place = (p) => [p.city ? titleCase(p.city) : p.postal_city ? `Unincorporated · ${titleCase(p.postal_city)}` : 'Unincorporated', multiCounty ? p.county : null].filter(Boolean).join(' · ');
 
   const towns = r.towns.map((t) => row({ kind: 'town', ...t }, esc(titleCase(t.name)), esc(`${t.county ?? ''} · ${t.sites.toLocaleString()} sites`),
-    t.inProject ? '<span class="search-item-note">In this project</span>' : `<button type="button" class="link-btn small" data-add-town="${esc(t.name)}" data-county="${esc(t.county ?? '')}">Add to project</button>`));
+    state.open ? '' : t.inProject ? '<span class="search-item-note">In this project</span>' : `<button type="button" class="link-btn small" data-add-town="${esc(t.name)}" data-county="${esc(t.county ?? '')}">Add to project</button>`));
   const parcels = r.parcels.map((p) => row({ kind: 'parcel', pin: p.pin },
     esc(p.address ? titleCase(p.address) : p.address_near ? `Near ${titleCase(p.address_near)}` : `Parcel ${fmtPin(p.pin)}`),
     esc(`${fmtPin(p.pin)} · ${p.acres == null ? '' : `${Number(p.acres).toFixed(1)} ac · `}${place(p)}`),
@@ -73,7 +73,7 @@ function render(r) {
   let html = group('Towns', towns) + group('Addresses and parcels', parcels) + group('Owners', owners);
   if (!items.length) {
     html = `<div class="search-empty">No match for “${esc(r.query)}” in ${esc(r.scope)}.</div>`
-      + r.elsewhere.map((e) => `<div class="search-else"><span>${e.matches} match${e.matches === 1 ? '' : 'es'} in ${esc(e.county)}</span><button type="button" class="link-btn small" data-add-county="${esc(e.county)}">Add ${esc(e.county.replace(/,.*$/, ''))} to this project</button></div>`).join('');
+      + r.elsewhere.map((e) => `<div class="search-else"><span>${e.matches} match${e.matches === 1 ? '' : 'es'} in ${esc(e.county)}</span>${state.open ? `<button type="button" class="link-btn small" data-go-county="${esc(e.county_fips)}">Go to ${esc(e.county.replace(/,.*$/, ''))}</button>` : `<button type="button" class="link-btn small" data-add-county="${esc(e.county)}">Add ${esc(e.county.replace(/,.*$/, ''))} to this project</button>`}</div>`).join('');
   }
   pop.innerHTML = html;
   pop.hidden = false;
@@ -90,6 +90,8 @@ async function run() {
   try {
     const q = new URLSearchParams({ q: text });
     if (state.everywhere) q.set('everywhere', 'true');
+    // The open map looks in the counties in view (all of them from far out).
+    if (state.open) { const cs = countiesInView(); if (cs.length && cs.length < state.openCounties.length) q.set('counties', cs.map((c) => c.fips).join(',')); }
     const r = await api(`/api/projects/${state.project.id}/lookup?${q}`);
     if (mine === seq && document.activeElement === input) render(r);
   } catch (e) {
@@ -127,6 +129,8 @@ export function initSearch() {
     e.preventDefault();
     const town = e.target.closest('[data-add-town]'), county = e.target.closest('[data-add-county]');
     if (town) { close(); addArea(`${titleCase(town.dataset.addTown)}, ${town.dataset.county}`, false, titleCase(town.dataset.addTown)); return; }
+    const go = e.target.closest('[data-go-county]');
+    if (go) { close(); input.blur(); flyToCounty(go.dataset.goCounty); return; }
     if (county) { close(); addArea(county.dataset.addCounty, true, county.dataset.addCounty.replace(/,.*$/, '')); return; }
     const el = e.target.closest('[data-i]');
     if (el) pick(items[Number(el.dataset.i)]);

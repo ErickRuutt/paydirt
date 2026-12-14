@@ -36,6 +36,11 @@ try {
       <span class="rail-label">New project</span>
     </button>
 
+    <button type="button" class="rail-item" id="openMapBtn" title="Open map: everywhere Paydirt holds land">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2.5 2.6 2.5 11.4 0 14M10 3c-2.5 2.6-2.5 11.4 0 14"/></svg>
+      <span class="rail-label">Open map</span>
+    </button>
+
     <div class="rail-section-label">Projects</div>
     <div class="rail-projects" id="railProjects" aria-label="Your projects"></div>
 
@@ -108,6 +113,7 @@ try {
         </div>
 
         <div class="topbar-right">
+          <button type="button" class="btn sm" id="saveAsProjectBtn" hidden>Save as project</button>
           <div class="ver-pill" id="verPill">
             <span id="verLabel" class="mono">v–</span>
             <span>·</span>
@@ -124,6 +130,7 @@ try {
           <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h14M6 10h8M9 15h2"/></svg>
           Filters <span class="badge" id="filterCount" hidden>0</span>
         </button>
+        <select class="chip-btn" id="openUseSelect" aria-label="What are you building?" hidden></select>
         <button type="button" class="chip-btn" id="openAreasBtn">
           <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 18s6-5.3 6-10a6 6 0 10-12 0c0 4.7 6 10 6 10z"/><circle cx="10" cy="8" r="2"/></svg>
           <span id="areasBtnLabel">Where to search</span>

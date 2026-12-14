@@ -28,9 +28,10 @@ export function readQuery(raw) {
   return { text, digits, hasLetters, asPin: !hasLetters && digits.length >= 4, usable: hasLetters ? text.length >= 2 : digits.length >= 2 };
 }
 
-export async function lookup(project, raw, { everywhere = false } = {}) {
+// counties: look in these instead of the project's own (the open map passes the counties in view).
+export async function lookup(project, raw, { everywhere = false, counties = null } = {}) {
   const q = readQuery(raw);
-  const fips = projectCounties(project, everywhere);
+  const fips = counties?.length ? counties : projectCounties(project, everywhere);
   const scopeLabel = fips ? fips.map((f) => countyOf(f)?.name ?? f).join(', ') : 'all loaded counties';
   const empty = { query: q.text, scope: scopeLabel, towns: [], parcels: [], owners: [], elsewhere: [] };
   if (!q.usable) return empty;

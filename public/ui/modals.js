@@ -67,6 +67,36 @@ export function openFeedbackModal() {
   dlg.showModal();
 }
 
+// The open map's filters become a project: its criteria are the filters, its areas the counties in view.
+export function openSaveAsProjectModal(counties = []) {
+  if (!state.project?.open_map) return;
+  const dlg = document.getElementById('appModal');
+  const use = state.project.use?.key ? state.project.use.label : '';
+  const where = counties.length && counties.length <= 8 ? counties.map((c) => c.name.replace(/ County$/, '')).join(', ') : 'Every county Paydirt holds';
+  dlg.className = 'modal';
+  dlg.innerHTML = `<form class="modal-shell" id="sapForm">
+    <div class="modal-head"><h2>Save as project</h2><button type="button" class="btn ghost sm" id="sapClose">✕</button></div>
+    <div class="modal-body">
+      <label class="field">Project name<input name="name" required maxlength="120" value="${esc(use)}" placeholder="What is this search for?"></label>
+      <p class="small muted">Keeps the filters you have set as this project’s criteria, and any sites you starred.</p>
+      <p class="small"><b>Where it searches:</b> ${esc(where)}${counties.length && counties.length <= 8 ? ' (the counties in view)' : ''}. You can change this later.</p>
+    </div>
+    <div class="modal-foot"><span></span><button type="submit" class="btn">Save project</button></div>
+  </form>`;
+  dlg.querySelector('#sapClose').onclick = () => dlg.close();
+  dlg.querySelector('#sapForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const p = await api('/api/open/save', { method: 'POST', body: { name: new FormData(e.target).get('name'), counties: counties.length <= 8 ? counties.map((c) => c.fips) : [] } });
+      dlg.close();
+      toast('Saved as a project');
+      emit('open:saved', { id: p.id });
+    } catch (err) { toast(err.message, { err: true }); }
+  };
+  dlg.showModal();
+  dlg.querySelector('input[name="name"]').select();
+}
+
 export function openRenameModal() {
   if (!state.project) return;
   const dlg = document.getElementById('appModal');

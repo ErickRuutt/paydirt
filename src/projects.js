@@ -7,6 +7,7 @@ import { logEvent } from './identity.js';
 import { areasOf, areasOfMany, areaFilter, inAreas, areaLabel, placeAreas } from './projectAreas.js';
 import { resolvePlace, loadedFrom, sizeFor } from './unlock.js';
 import { projectCounties } from './lookup.js';
+import { countiesIn, readBbox } from './openMap.js';
 
 // The smallest parcel the project asks for: its size requirement, else its size preference. null = no size set.
 function wantedMinAcres(spec) {
@@ -24,7 +25,7 @@ export async function listProjects(orgUid) {
       (SELECT count(*)::int FROM project_properties pp WHERE pp.project_id = p.id AND pp.saved) AS saved,
       (SELECT count(*)::int FROM project_properties pp WHERE pp.project_id = p.id AND pp.status = 'shortlist') AS shortlisted,
       (SELECT max(pp.updated_at) FROM project_properties pp WHERE pp.project_id = p.id) AS last_activity
-    FROM projects p WHERE NOT p.archived AND p.org_uid = ? ORDER BY COALESCE((SELECT max(pp.updated_at) FROM project_properties pp WHERE pp.project_id = p.id), p.updated_at) DESC`, [orgUid])).map(parse);
+    FROM projects p WHERE NOT p.archived AND NOT p.open_map AND p.org_uid = ? ORDER BY COALESCE((SELECT max(pp.updated_at) FROM project_properties pp WHERE pp.project_id = p.id), p.updated_at) DESC`, [orgUid])).map(parse);
   const areas = await areasOfMany(rows.map((r) => r.id));
   return rows.map((r) => {
     const u = projectUseInfo(r.spec);
@@ -189,7 +190,7 @@ export async function orgSaved(orgUid, limit = 200) {
   return all(`SELECT pp.pp_uid, pp.property_uid, pp.status, pp.notes, pp.saved_at, pp.updated_at, pp.project_id, p.name AS project_name,
       c.pin, c.address, c.address_near, c.county_fips, c.city, c.postal_city, c.acres, c.zoning, c.zone_kind, c.tags
     FROM project_properties pp JOIN projects p ON p.id = pp.project_id JOIN candidates c ON c.property_uid = pp.property_uid
-    WHERE pp.org_uid = ? AND pp.saved AND NOT p.archived ORDER BY pp.saved_at DESC NULLS LAST LIMIT ${Number(limit)}`, [orgUid]);
+    WHERE pp.org_uid = ? AND pp.saved AND NOT p.archived AND NOT p.open_map ORDER BY pp.saved_at DESC NULLS LAST LIMIT ${Number(limit)}`, [orgUid]);
 }
 
 // ---------- Candidates scored for a project ----------
@@ -219,6 +220,12 @@ export async function projectCandidates(project, filters = {}) {
     const fips = projectCounties(project, everywhere);
     if (fips) add('c.county_fips = ANY(?)', fips);
   }
+  // The open map: only the land in view. The counties the box touches come first, so the county index does the work.
+  const bbox = readBbox(filters.bbox);
+  if (bbox) {
+    add('c.county_fips = ANY(?)', await countiesIn(bbox));
+    add('c.lng BETWEEN ? AND ? AND c.lat BETWEEN ? AND ?', bbox[0], bbox[2], bbox[1], bbox[3]);
+  }
   if (filters.minAcres) add('c.acres >= ?', Number(filters.minAcres));
   if (filters.maxAcres) add('c.acres <= ?', Number(filters.maxAcres));
   if (filters.verdict) add(`${z.verdictExpr} = ANY(?)`, String(filters.verdict).split(','));
@@ -243,7 +250,9 @@ export async function projectCandidates(project, filters = {}) {
   const minScore = Number(filters.minScore) || 0;
   const limit = Math.min(Number(filters.limit) || 3000, 10000);
   const allParams = [...k.scoreParams, ...z.joinParams, ...params];
-  const rows = await all(`SELECT * FROM (${sql}) t WHERE score >= ${minScore} ORDER BY score DESC, acres DESC LIMIT ${limit}`, allParams);
+  // order=acres: largest first, for a list that makes no claim about fit (the open map before a use is picked).
+  const order = filters.order === 'acres' ? 'acres DESC NULLS LAST, pin' : 'score DESC, acres DESC';
+  const rows = await all(`SELECT * FROM (${sql}) t WHERE score >= ${minScore} ORDER BY ${order} LIMIT ${limit}`, allParams);
   const total = (await one(`SELECT count(*)::int AS n FROM (${sql}) t WHERE score >= ${minScore}`, allParams)).n;
   // Areas of the project that Paydirt holds no parcels for (e.g. a town in a county that isn't loaded): the map
   // says so and offers to unlock or request them, instead of showing an unexplained empty list.

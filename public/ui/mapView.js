@@ -1,7 +1,7 @@
 // Full-bleed MapLibre GL JS controller + floating quiet 2-line parcel dock.
 // Stays mounted across Table/Pipeline switches so WebGL state and camera never reset.
 
-import { api, esc, siteTitle, where, ac, scoreBadge, scoreMapExpr, scoreMapExprPlain, scoreGradientCss, isScoreUnread, STATUS_TEXT, VERDICT_LABEL, basemapStyleUrl, toast, titleCase } from './api.js';
+import { api, esc, siteTitle, where, ac, scoreBadge, scoreMapExpr, scoreMapExprPlain, scoreGradientCss, isScoreUnread, STATUS_TEXT, VERDICT_LABEL, basemapStyleUrl, toast, titleCase, isDarkTheme } from './api.js';
 import { state, emit } from './state.js';
 
 let map = null;
@@ -68,6 +68,38 @@ export function initMap() {
       map.addLayer({ id: 'cand-sel-fill', type: 'fill', source: 'cand-sel', paint: { 'fill-color': '#D9B24C', 'fill-opacity': 0.2 } });
       map.addLayer({ id: 'cand-sel-line', type: 'line', source: 'cand-sel', paint: { 'line-color': '#D9B24C', 'line-width': 3 } });
 
+      // Open map: every county Paydirt holds. A lit dot from far out (neighbours merge into one with a count),
+      // and an outline of the land held there once you are close enough to see its shape.
+      const font = map.getStyle().layers.find((l) => l.type === 'symbol' && l.layout?.['text-font'])?.layout['text-font'] ?? ['Noto Sans Regular'];
+      const off = { visibility: 'none' };
+      map.addSource('open-outline', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addSource('open-dots', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 34, clusterMaxZoom: 6, clusterProperties: { sites: ['+', ['get', 'sites']] } });
+      map.addLayer({ id: 'open-outline-fill', type: 'fill', source: 'open-outline', minzoom: 5, layout: off,
+        paint: { 'fill-color': '#D9B24C', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0, 6.5, 0.1, 10, 0.04] } });
+      map.addLayer({ id: 'open-outline-line', type: 'line', source: 'open-outline', minzoom: 5, layout: off,
+        paint: { 'line-color': '#D9B24C', 'line-width': 1.6, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0, 6.5, 0.9] } });
+      const dotFade = ['interpolate', ['linear'], ['zoom'], 7, 1, 8.5, 0];
+      map.addLayer({ id: 'open-dot-glow', type: 'circle', source: 'open-dots', maxzoom: 8.5, layout: off,
+        paint: { 'circle-color': '#F2C94C', 'circle-blur': 1, 'circle-radius': ['case', ['has', 'point_count'], 30, 20], 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.55, 8.5, 0] } });
+      map.addLayer({ id: 'open-dot', type: 'circle', source: 'open-dots', maxzoom: 8.5, layout: off,
+        paint: { 'circle-color': '#F2C94C', 'circle-radius': ['case', ['has', 'point_count'], 11, 5.5], 'circle-stroke-color': '#FFF6D6', 'circle-stroke-width': 1.2, 'circle-opacity': dotFade, 'circle-stroke-opacity': dotFade } });
+      map.addLayer({ id: 'open-dot-count', type: 'symbol', source: 'open-dots', maxzoom: 8.5, filter: ['has', 'point_count'],
+        layout: { ...off, 'text-field': ['get', 'point_count'], 'text-font': font, 'text-size': 11.5, 'text-allow-overlap': true }, paint: { 'text-color': '#2B1D10' } });
+      map.addLayer({ id: 'open-dot-name', type: 'symbol', source: 'open-dots', minzoom: 4.5, maxzoom: 9.5, filter: ['!', ['has', 'point_count']],
+        layout: { ...off, 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 12, 'text-offset': [0, 1.1], 'text-anchor': 'top' },
+        paint: isDarkTheme() ? { 'text-color': '#F5E9C8', 'text-halo-color': 'rgba(20,14,8,0.85)', 'text-halo-width': 1.4 } : { 'text-color': '#3B2A14', 'text-halo-color': 'rgba(255,250,238,0.9)', 'text-halo-width': 1.4 } });
+      map.on('click', 'open-dot', async (e) => {
+        const f = e.features?.[0];
+        if (!f) return;
+        if (f.properties.point_count) {
+          const z = await map.getSource('open-dots').getClusterExpansionZoom(f.properties.cluster_id);
+          map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.4, duration: 500 });
+        } else flyToCounty(f.properties.fips);
+      });
+      map.on('mouseenter', 'open-dot', () => { map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', 'open-dot', () => { map.getCanvas().style.cursor = ''; });
+      map.on('moveend', () => emit('map:moved'));
+
       // Candidate parcel points
       map.addSource('cand', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: 'pin' });
       map.addLayer({
@@ -105,6 +137,41 @@ export function initMap() {
   bindDockEvents();
   document.getElementById('legendScoreRamp').style.background = scoreGradientCss();
   return mapReady;
+}
+
+const OPEN_LAYERS = ['open-outline-fill', 'open-outline-line', 'open-dot-glow', 'open-dot', 'open-dot-count', 'open-dot-name'];
+// Below this zoom the open map shows counties, not parcels: a list of everything in half a state helps nobody.
+export const OPEN_LIST_ZOOM = 8;
+
+// Turn the open map's county dots and outlines on or off. overview: fly out to the whole continent.
+export async function setOpenMap(on, { overview = false } = {}) {
+  await initMap();
+  const cs = state.openCounties ?? [];
+  if (on) {
+    map.getSource('open-dots').setData({ type: 'FeatureCollection', features: cs.map((c) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: c.center }, properties: { fips: c.fips, name: c.name.replace(/ County$/, ''), sites: c.sites } })) });
+    map.getSource('open-outline').setData({ type: 'FeatureCollection', features: cs.map((c) => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [c.outline] }, properties: { fips: c.fips } })) });
+  }
+  for (const id of OPEN_LAYERS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  document.getElementById('legendScore').hidden = on && !state.project?.use?.key;
+  if (on && overview) map.fitBounds([[-128, 23], [-65, 51]], { padding: { top: 30, bottom: 30, left: state.dockCollapsed ? 30 : 330, right: 30 }, duration: 0 });
+}
+
+// Where the map is looking: { zoom, bbox: [west, south, east, north] }.
+export function mapView() {
+  if (!map) return null;
+  const b = map.getBounds();
+  return { zoom: map.getZoom(), bbox: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] };
+}
+// The counties Paydirt holds that the map is looking at.
+export function countiesInView() {
+  const v = mapView();
+  if (!v) return [];
+  const [w, s, e, n] = v.bbox;
+  return (state.openCounties ?? []).filter((c) => c.bounds[0] <= e && c.bounds[2] >= w && c.bounds[1] <= n && c.bounds[3] >= s);
+}
+export function flyToCounty(fips) {
+  const c = (state.openCounties ?? []).find((x) => x.fips === fips);
+  if (c) map.fitBounds([[c.bounds[0], c.bounds[1]], [c.bounds[2], c.bounds[3]]], { padding: { top: 50, bottom: 50, left: state.dockCollapsed ? 40 : 350, right: 40 }, duration: 900 });
 }
 
 export function resizeMap() {
@@ -171,13 +238,15 @@ export async function renderCandidatesOnMap({ fitBounds = false } = {}) {
   await initMap();
   const fc = state.candidates;
   const unread = isScoreUnread(state.project?.spec);
+  const plain = state.open && !state.project?.use?.key; // open map, no use picked: nothing to score against
   map.getSource('cand')?.setData(fc);
-  map.setPaintProperty('cand-pt', 'circle-color', unread ? scoreMapExprPlain() : scoreMapExpr());
+  map.setPaintProperty('cand-pt', 'circle-color', plain ? (isDarkTheme() ? '#E6D7B4' : '#7A5C3A') : unread ? scoreMapExprPlain() : scoreMapExpr());
+  document.getElementById('legendScore').hidden = plain;
 
   const ramp = document.getElementById('legendScoreRamp');
   if (ramp) ramp.style.background = unread ? 'linear-gradient(90deg,#D8CEBC,#3C2D20)' : scoreGradientCss();
 
-  if (fitBounds && fc.features.length) {
+  if (fitBounds && !state.open && fc.features.length) {
     const b = new maplibregl.LngLatBounds();
     for (const f of fc.features.slice(0, 600)) b.extend(f.geometry.coordinates);
     if (!b.isEmpty()) {
@@ -230,6 +299,7 @@ export function renderDock() {
   const shown = fc.features.slice(0, 200);
   const unread = isScoreUnread(state.project?.spec);
 
+  if (state.open) return renderOpenDock(fc, shown, total);
   const summary = document.getElementById('dockSummary');
   summary.textContent = total === 0
     ? 'No sites match'
@@ -260,7 +330,10 @@ export function renderDock() {
     return;
   }
 
-  list.innerHTML = shown.map((f) => {
+  list.innerHTML = shown.map((f) => parcelRow(f, unread)).join('');
+}
+
+function parcelRow(f, unread, plain = false) {
     const p = f.properties;
     const isSel = p.pin === state.selectedPin;
     // At most one trailing word: catch wins over status, status wins over likely verdict.
@@ -272,13 +345,55 @@ export function renderDock() {
     else if (p.zoning_verdict === 'conditional') flag = '<span class="p-row-flag">Conditional</span>';
 
     const meta = [ac(p.acres), p.zoning || null, where(p)].filter(Boolean).join(' · ');
-    return `<li class="p-row${isSel ? ' selected' : ''}" data-pin="${esc(p.pin)}">
+    return `<li class="p-row${plain ? ' plain' : ''}${isSel ? ' selected' : ''}" data-pin="${esc(p.pin)}">
       <div class="p-row-score">${scoreBadge(p.score, { unread })}</div>
       <div class="p-row-title">${esc(siteTitle(p))}</div>
       <button type="button" class="p-row-star${p.saved ? ' saved' : ''}" data-star="${esc(p.pin)}" title="${p.saved ? 'Remove from saved' : 'Save site (S)'}" aria-pressed="${Boolean(p.saved)}">${p.saved ? '★' : '☆'}</button>
       <div class="p-row-meta"><span class="p-row-meta-text">${esc(meta)}</span>${flag}</div>
     </li>`;
-  }).join('');
+}
+
+// The open map's list. Far out it names the counties Paydirt holds; close in it lists the land in view, largest
+// first and unscored until a use is picked (there is nothing to score against before that).
+function renderOpenDock(fc, shown, total) {
+  const summary = document.getElementById('dockSummary'), notice = document.getElementById('dockNotice'), list = document.getElementById('dockList');
+  const ranked = Boolean(state.project?.use?.key);
+  const inView = countiesInView();
+  notice.hidden = true;
+  if (fc.overview) {
+    const cs = state.openCounties ?? [];
+    const sites = cs.reduce((n, c) => n + c.sites, 0);
+    summary.textContent = `${cs.length} counties · ${sites.toLocaleString()} sites`;
+    document.getElementById('dockRestoreLabel').textContent = `Show ${cs.length} counties`;
+    notice.hidden = false;
+    notice.innerHTML = '<span>Lit areas are where Paydirt holds land. Zoom into one to see what is there.</span>';
+    const near = new Set(inView.map((c) => c.fips));
+    const rows = [...cs].sort((a, b) => (near.has(b.fips) - near.has(a.fips)) || String(a.state).localeCompare(String(b.state)) || a.name.localeCompare(b.name));
+    list.innerHTML = rows.map((c) => `<li class="p-row plain county" data-county="${esc(c.fips)}">
+      <div class="p-row-title">${esc(c.name)}${c.state ? `, ${esc(c.state)}` : ''}</div>
+      <div class="p-row-meta"><span class="p-row-meta-text">${c.sites.toLocaleString()} sites</span></div>
+    </li>`).join('');
+    return;
+  }
+  const what = ranked ? 'sites' : 'parcels';
+  summary.textContent = total === 0 ? 'Nothing in view' : total > shown.length
+    ? `In view · ${ranked ? 'top' : 'largest'} ${shown.length} of ${total.toLocaleString()}`
+    : `In view · ${total.toLocaleString()} ${total === 1 ? what.slice(0, -1) : what}`;
+  document.getElementById('dockRestoreLabel').textContent = `Show ${total.toLocaleString()} in view`;
+  if (state.ownerFilter) {
+    notice.hidden = false;
+    notice.innerHTML = `<span>Land owned by ${esc(titleCase(state.ownerFilter))}</span><button type="button" class="link-btn" id="dockClearSearch">Clear</button>`;
+    notice.querySelector('#dockClearSearch').onclick = () => emit('search:clear');
+  } else if (!ranked && total) {
+    notice.hidden = false;
+    notice.innerHTML = '<span>Largest first, not ranked. Pick what you are building to score these.</span>';
+  }
+  if (!shown.length) {
+    list.innerHTML = `<li style="padding:20px 12px;text-align:center" class="muted small">${inView.length ? 'No land in view fits the filters.' : 'Paydirt holds no land in this view.'}</li>`;
+    return;
+  }
+  const unread = isScoreUnread(state.project?.spec);
+  list.innerHTML = shown.map((f) => parcelRow(f, unread, !ranked)).join('');
 }
 
 function bindDockEvents() {
@@ -298,13 +413,14 @@ function bindDockEvents() {
   const list = document.getElementById('dockList');
   list.addEventListener('mouseover', (e) => {
     const row = e.target.closest('.p-row');
-    if (row) setHoverPin(row.dataset.pin);
+    if (row?.dataset.pin) setHoverPin(row.dataset.pin);
   });
   list.addEventListener('mouseleave', () => setHoverPin(null));
   list.addEventListener('click', (e) => {
     const star = e.target.closest('[data-star]');
     if (star) { e.stopPropagation(); emit('parcel:toggleSave', { pin: star.dataset.star }); return; }
     const row = e.target.closest('.p-row');
+    if (row?.dataset.county) { flyToCounty(row.dataset.county); return; }
     if (row) emit('parcel:select', { pin: row.dataset.pin, fly: true });
   });
 }

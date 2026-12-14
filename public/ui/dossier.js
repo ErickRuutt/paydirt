@@ -67,7 +67,7 @@ function paint() {
   drawer.innerHTML = `
     <div class="dossier-head">
       <div class="dossier-top">
-        ${scoreBadge(c.score, { size: 'lg', unread })}
+        ${state.open && !state.project?.use?.key ? '' : scoreBadge(c.score, { size: 'lg', unread })}
         <div class="dossier-title-wrap">
           <h2 class="dossier-title">${esc(siteTitle(c))}</h2>
           <div class="dossier-sub"><span class="mono">${esc(fmtPin(c.pin))}</span> · ${ac(c.acres)} · ${esc(where(c))}</div>
@@ -174,7 +174,7 @@ function paintOverview(body, c) {
       <p class="faint small" style="margin:0">County assessed values are a tax baseline, not an asking price.</p>
     </div>
 
-    <div class="d-card">
+    ${state.open && !state.project?.use?.key ? `<div class="d-card"><h3><span>Not scored yet</span></h3><p class="small muted" style="margin:0">Pick what you are building, above the map, and Paydirt scores this site for it.</p></div>` : `<div class="d-card">
       <h3><span>Why it scores ${c.score}${unread ? '*' : ''}</span><span class="small muted">for ${esc(c.projectUse?.phrase ?? 'this project')}</span></h3>
       ${unread ? `<p class="small muted" style="margin:0">* ${esc(UNREAD_NOTE)}</p>` : ''}
       ${c.subscores?.length ? `<div class="score-bars">${c.subscores.map((s) => `
@@ -183,7 +183,7 @@ function paintOverview(body, c) {
           <span class="sbar-track"><span class="sbar-fill" style="width:${Math.max(0, Math.min(100, s.value ?? 0))}%"></span></span>
           <span class="sbar-val">${s.value ?? 0}</span>
         </div>`).join('')}</div>` : '<p class="small muted" style="margin:0">All criteria are pass/fail filters; matching sites score 100.</p>'}
-    </div>
+    </div>`}
 
     <div class="d-card">
       <h3>On this site</h3>

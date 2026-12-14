@@ -2,7 +2,7 @@
 
 import { api, esc, isDarkTheme, toast } from './api.js';
 import { state, subscribe, emit, parseRoute, navigate } from './state.js';
-import { initMap, resizeMap, renderCandidatesOnMap, syncMapLayers, setSelectedPin, renderDock, stepParcel } from './mapView.js';
+import { initMap, resizeMap, renderCandidatesOnMap, syncMapLayers, setSelectedPin, renderDock, stepParcel, setOpenMap, mapView, countiesInView, OPEN_LIST_ZOOM } from './mapView.js';
 import { renderChipStrip, openFiltersDrawer, openLayersDrawer } from './filters.js';
 import { openDossier } from './dossier.js';
 import { initSearch, clearSearch } from './search.js';
@@ -12,9 +12,10 @@ import { renderFitView } from './fitView.js';
 import { openNewProjectModal } from './newProject.js';
 import { renderAreasView, openProjectAreasModal } from './areasView.js';
 import { renderSentimentView } from './sentimentView.js';
-import { renderChangelogView, openFeedbackModal, openRenameModal, openReviseBriefModal, openHistoryModal } from './modals.js';
+import { renderChangelogView, openFeedbackModal, openRenameModal, openReviseBriefModal, openHistoryModal, openSaveAsProjectModal } from './modals.js';
 
 let candSeq = 0;
+let moveTimer = null;
 
 // ---------- Shell & Theme Controls ----------
 function initTheme() {
@@ -47,6 +48,7 @@ function initRail() {
   };
 
   document.getElementById('newProjBtn').onclick = () => openNewProjectModal();
+  document.getElementById('openMapBtn').onclick = () => navigate('map', { open: true });
   document.getElementById('feedbackNavBtn').onclick = () => openFeedbackModal();
   document.querySelectorAll('[data-nav]').forEach((b) => {
     b.onclick = () => navigate(b.dataset.nav);
@@ -55,12 +57,13 @@ function initRail() {
 
 function renderRailProjects() {
   const box = document.getElementById('railProjects');
+  document.getElementById('openMapBtn').setAttribute('aria-current', state.open && state.view === 'map' ? 'page' : 'false');
   if (!state.projects.length) {
     box.innerHTML = '<div class="small" style="padding:8px 10px;color:var(--rail-muted)">No projects yet.</div>';
     return;
   }
   box.innerHTML = state.projects.map((p) => {
-    const active = ['map', 'table', 'saved', 'fit', 'compare'].includes(state.view) && p.id === state.projectId;
+    const active = !state.open && ['map', 'table', 'saved', 'fit', 'compare'].includes(state.view) && p.id === state.projectId;
     const sub = [p.use?.label, p.saved ? `${p.saved} saved` : null].filter(Boolean).join(' · ');
     return `<button type="button" class="rail-proj${active ? ' active' : ''}" data-pick-proj="${p.id}" title="${esc(p.name)}">
       <span class="rail-proj-dot"></span>
@@ -75,7 +78,7 @@ function renderRailProjects() {
     b.onclick = () => {
       const pid = Number(b.dataset.pickProj);
       const nextView = ['map', 'table', 'saved'].includes(state.view) ? state.view : 'map';
-      navigate(nextView, { projectId: pid });
+      navigate(nextView, { projectId: pid, open: false });
     };
   });
 }
@@ -90,6 +93,7 @@ function closeDrawers() {
   if (state.selectedPin) {
     state.selectedPin = null;
     setSelectedPin(null);
+    if (state.open && state.view === 'map' && state.project) loadCandidates(); // the open map's list catches up with the view
   }
 }
 
@@ -142,6 +146,18 @@ async function loadCandidates({ fitBounds = false } = {}) {
   if (state.ownerFilter) q.set('owner', state.ownerFilter);
   if (state.everywhere) q.set('everywhere', 'true');
   if (!state.showPassed) q.set('hidePassed', 'true');
+  if (state.open) {
+    // The open map lists the land in view. Far out there is no list, only the counties Paydirt holds.
+    const v = mapView();
+    if (!v || v.zoom < OPEN_LIST_ZOOM) {
+      state.candidates = { type: 'FeatureCollection', features: [], total: 0, uncovered: [], subscores: [], overview: true };
+      renderCandidatesOnMap();
+      return;
+    }
+    q.set('bbox', v.bbox.map((x) => x.toFixed(5)).join(','));
+    q.set('limit', '300');
+    if (!state.project.use?.key) q.set('order', 'acres'); // nothing to rank by yet: largest first
+  }
   try {
     const fc = await api(`/api/projects/${state.project.id}/candidates?${q.toString()}`);
     if (seq !== candSeq) return;
@@ -160,9 +176,11 @@ function paintTopbar() {
   document.getElementById('projectBar').hidden = !isProjView || !p;
   if (!p) return;
 
-  document.getElementById('topProjName').textContent = p.name;
+  document.getElementById('topProjName').textContent = state.open ? 'Open map' : p.name;
+  document.getElementById('projectBar').classList.toggle('open-mode', state.open);
+  paintOpenControls();
   const useTag = document.getElementById('topProjUse');
-  const useMeta = state.projects.find((x) => x.id === p.id)?.use;
+  const useMeta = state.open ? null : state.projects.find((x) => x.id === p.id)?.use;
   if (useMeta?.label && useMeta.label !== 'your use') {
     useTag.hidden = false;
     useTag.textContent = useMeta.label;
@@ -183,6 +201,79 @@ function paintTopbar() {
   renderChipStrip();
 }
 
+// The open map's own controls: what you are building (switches scoring on) and Save as project.
+function paintOpenControls() {
+  const sel = document.getElementById('openUseSelect'), save = document.getElementById('saveAsProjectBtn');
+  sel.hidden = save.hidden = !state.open;
+  if (!state.open) return;
+  const spec = state.project.spec;
+  const uses = state.catalog?.criteria?.uses ?? [];
+  const cur = spec.uses?.[0]?.use ?? '';
+  sel.innerHTML = `<option value="">What are you building?</option>${uses.map((u) => `<option value="${esc(u.key)}"${u.key === cur ? ' selected' : ''}>${esc(u.label)}</option>`).join('')}`;
+  sel.classList.toggle('active', Boolean(cur));
+  // Something to save once the looking has narrowed: a use, a filter, or a saved site.
+  save.disabled = !(spec.uses?.length || spec.requirements?.length || spec.preferences?.length);
+  save.title = save.disabled ? 'Pick what you are building or set a filter first' : 'Keep these filters as a project';
+}
+
+// Picking a use gives the list something to score against: zoning for that use, vacancy and the kind of zone,
+// the same starting weights a new project gets. Clearing it takes those back out.
+async function setOpenUse(key) {
+  const spec = structuredClone(state.project.spec);
+  const use = (state.catalog?.criteria?.uses ?? []).find((u) => u.key === key);
+  const starter = ['zoning', 'vacancy', 'zone_kind'];
+  spec.uses = use ? [{ use: use.key, role: 'primary' }] : [];
+  spec.preferences = (spec.preferences ?? []).filter((x) => !starter.includes(x.field) || (use && x.field !== 'zone_kind'));
+  if (use) {
+    const has = (f) => spec.preferences.some((x) => x.field === f);
+    if (!has('zoning')) spec.preferences.push({ field: 'zoning', weight: 30, params: {}, why: 'Permitted zoning ranks above conditional and unread.' });
+    if (!has('vacancy')) spec.preferences.push({ field: 'vacancy', weight: 20, params: {}, why: 'Vacant land avoids demolition.' });
+    const kinds = use.kinds ?? [], all = state.catalog?.criteria?.zoneKinds ?? {};
+    const names = (Array.isArray(all) ? all.map((k) => (typeof k === 'string' ? k : k.key)) : Object.keys(all)).filter((k) => k !== 'unknown');
+    if (kinds.length && names.length) spec.preferences.push({ field: 'zone_kind', weight: 20, params: { points: Object.fromEntries([...names.map((k) => [k, kinds.includes(k) ? 100 : 0]), ['unknown', 50]]) }, why: 'Typical zone class.' });
+  }
+  try {
+    state.project = await api(`/api/projects/${state.project.id}`, { method: 'PUT', body: { spec, baseVersion: state.project.spec_version, changeNote: use ? `Building: ${use.label}` : 'Use cleared', source: 'chip' } });
+    emit('project:updated');
+  } catch (err) { toast(err.message, { err: true }); paintOpenControls(); }
+}
+
+async function enterOpenMap(r) {
+  const entering = !state.open || !state.project?.open_map;
+  const mapVp = document.getElementById('mapViewport'), pageVp = document.getElementById('pageViewport');
+  if (entering) {
+    const o = await api('/api/open');
+    state.open = true;
+    state.openProjectId = o.project.id;
+    state.openCounties = o.counties;
+    state.project = o.project;
+    state.projectId = o.project.id;
+    state.everywhere = false;
+    state.ownerFilter = '';
+    clearSearch();
+    closeDrawers();
+  }
+  mapVp.hidden = false;
+  pageVp.hidden = true;
+  resizeMap();
+  paintTopbar();
+  renderRailProjects();
+  if (entering) await setOpenMap(true, { overview: !r.pin });
+  await loadCandidates();
+  if (r.pin) {
+    state.selectedPin = r.pin;
+    setSelectedPin(r.pin);
+    openDossier(r.pin, { fly: true });
+  }
+}
+function leaveOpenMap() {
+  if (!state.open) return;
+  state.open = false;
+  state.project = null; // the working project is not one to show as a project
+  state.projectId = null;
+  setOpenMap(false);
+}
+
 // ---------- Routing ----------
 async function handleRoute() {
   const r = parseRoute();
@@ -199,7 +290,10 @@ async function handleRoute() {
   const mapVp = document.getElementById('mapViewport');
   const pageVp = document.getElementById('pageViewport');
 
+  if (r.open) return enterOpenMap(r);
+
   if (['map', 'table', 'saved'].includes(r.view)) {
+    leaveOpenMap();
     if (!state.projects.length) {
       document.getElementById('projectBar').hidden = true;
       mapVp.hidden = true;
@@ -208,8 +302,10 @@ async function handleRoute() {
         <b>Welcome to Paydirt</b>
         <p class="muted">Tell Paydirt what you’re building to rank parcels across every loaded county.</p>
         <button type="button" class="btn lg" id="welcomeNewBtn">Start your first project</button>
+        <p><button type="button" class="link-btn" id="welcomeOpenBtn">Or look around the open map first</button></p>
       </div></div>`;
       pageVp.querySelector('#welcomeNewBtn').onclick = () => openNewProjectModal();
+      pageVp.querySelector('#welcomeOpenBtn').onclick = () => navigate('map', { open: true });
       return;
     }
 
@@ -300,6 +396,8 @@ function bindTopbar() {
   document.getElementById('openFiltersBtn').onclick = () => openFiltersDrawer();
   document.getElementById('openAreasBtn').onclick = () => openProjectAreasModal();
   document.getElementById('openLayersBtn').onclick = () => openLayersDrawer();
+  document.getElementById('openUseSelect').onchange = (e) => setOpenUse(e.target.value);
+  document.getElementById('saveAsProjectBtn').onclick = () => openSaveAsProjectModal(countiesInView());
   document.getElementById('histBtn').onclick = () => openHistoryModal();
   document.getElementById('undoBtn').onclick = async () => {
     const prev = state.project?.history?.[1];
@@ -324,6 +422,20 @@ function bindEvents() {
     if (ev === 'drawer:open') openDrawer(payload);
     else if (ev === 'drawer:close') closeDrawers();
     else if (ev === 'layers:changed') syncMapLayers();
+    else if (ev === 'map:moved') {
+      // The open map's list follows the map.
+      // It holds still while a parcel is open, so opening one (which moves the map) doesn't reshuffle the list.
+      if (!state.open || state.view !== 'map' || state.selectedPin) return;
+      clearTimeout(moveTimer);
+      moveTimer = setTimeout(() => loadCandidates(), 220);
+    } else if (ev === 'open:saved') {
+      // The open map's working project became a real one.
+      await loadWorkspaceMeta();
+      state.open = false;
+      state.project = null;
+      setOpenMap(false);
+      navigate('map', { projectId: payload.id, open: false });
+    }
     else if (ev === 'areas:dialog') openProjectAreasModal();
     else if (ev === 'search:clear') {
       clearSearch();
@@ -355,7 +467,7 @@ function bindEvents() {
     } else if (ev === 'project:created') {
       await loadWorkspaceMeta();
       state.project = null;
-      navigate('map', { projectId: payload.id });
+      navigate('map', { projectId: payload.id, open: false });
     } else if (ev === 'parcel:select') {
       state.selectedPin = payload.pin;
       setSelectedPin(payload.pin);

@@ -634,3 +634,7 @@ CREATE INDEX IF NOT EXISTS candidates_address_trgm ON candidates USING gin (addr
 CREATE INDEX IF NOT EXISTS candidates_owner_trgm ON candidates USING gin (owner_name gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS candidates_city_trgm ON candidates USING gin (city gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS candidates_pin_digits_trgm ON candidates USING gin ((regexp_replace(pin, '\D', '', 'g')) gin_trgm_ops);
+
+-- The open map (src/openMap.js): each person has one unnamed working project behind it, so filters, saved
+-- sites and parcel windows work before a project exists. Saving it as a project clears the flag.
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS open_map BOOLEAN NOT NULL DEFAULT false;

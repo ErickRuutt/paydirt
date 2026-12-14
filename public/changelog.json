@@ -1,6 +1,29 @@
 [
   {
     "date": "2026-12-13",
+    "title": "Open map: look around before there is a project",
+    "status": "live",
+    "changes": [
+      {
+        "what": "A new Open map opens on North America, with a lit dot for every county Paydirt holds. Zooming in turns a dot into the outline of the land held there.",
+        "why": "Until now the map only opened inside a project, so there was no way to see where Paydirt has land at all before committing to a search."
+      },
+      {
+        "what": "Zoomed into a county, the list shows the land in view, largest first, and follows the map as it moves. It carries no scores until a use is picked.",
+        "why": "Without criteria any ranking is a shot in the dark. The list says what is there, not what is good, until filters say what good means."
+      },
+      {
+        "what": "Once a filter is set, Save as project keeps the filters as the project's criteria and the counties in view as where it searches.",
+        "why": "Looking around and narrowing down is a project taking shape. It should not have to be named and set up before the looking starts."
+      },
+      {
+        "what": "Search in the open map looks in the counties in view, or every county held when the whole continent is showing.",
+        "why": "Search follows the same rule as the list, so a result is never from somewhere the map isn't looking."
+      }
+    ]
+  },
+  {
+    "date": "2026-12-13",
     "title": "Faster search, and a faster app",
     "status": "live",
     "changes": [

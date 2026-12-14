@@ -23,6 +23,7 @@ import { nearRoad } from './addresses.js';
 import { researchParcel, latestResearch, RESEARCH_CREDITS } from './research.js';
 import { readZoning, readingStatus } from './zoningReader.js';
 import { lookup } from './lookup.js';
+import { loadedCounties, openProject, saveAsProject } from './openMap.js';
 import { draftAdvice } from './advice.js';
 import { getOutreach, setContact, logOutreach, removeOutreach } from './outreach.js';
 import { countyOf } from './counties.js';
@@ -48,7 +49,8 @@ function withChips(p) {
   const chips = specToChips(p.spec);
   const where = chips.find((c) => c.key === 'where');
   if (where && p.areas?.length) where.must = { ...(where.must ?? {}), area: p.areas.map(areaLabel) };
-  return { ...p, chips };
+  const u = projectUseInfo(p.spec);
+  return { ...p, chips, use: { key: u.key, label: u.label, phrase: u.phrase } };
 }
 // Sign-in: the page and its static files are public; every /api route except the key lookup needs a Clerk session.
 app.get('/api/auth-config', (req, res) => res.json({ publishableKey: process.env.CLERK_PUBLISHABLE_KEY ?? null }));
@@ -137,7 +139,21 @@ app.post('/api/drafts/interview', wrap(async (req, res) => res.json(await interv
 
 app.get('/api/projects/:id/candidates', wrap(async (req, res) => res.json(await projectCandidates(await projectOr404(req.params.id, req), req.query))));
 // The search box: towns, addresses, parcel numbers and company owners in the project's counties (src/lookup.js).
-app.get('/api/projects/:id/lookup', wrap(async (req, res) => res.json(await lookup(await projectOr404(req.params.id, req), req.query.q, { everywhere: req.query.everywhere === 'true' }))));
+app.get('/api/projects/:id/lookup', wrap(async (req, res) => {
+  const p = await projectOr404(req.params.id, req);
+  // The open map has no areas of its own: it looks in the counties in view.
+  const counties = p.open_map ? String(req.query.counties ?? '').split(',').filter((f) => /^\d{5}$/.test(f)).slice(0, 30) : null;
+  res.json(await lookup(p, req.query.q, { everywhere: req.query.everywhere === 'true', counties }));
+}));
+// The open map: where Paydirt holds land, and the person's working project behind it (src/openMap.js).
+app.get('/api/open', wrap(async (req, res) => {
+  const [p, counties] = await Promise.all([openProject(req.user), loadedCounties()]);
+  res.json({ project: { ...withChips(p), history: await projectHistory(p.id) }, counties });
+}));
+app.post('/api/open/save', wrap(async (req, res) => {
+  const saved = await saveAsProject(await openProject(req.user), req.body ?? {}, req.user);
+  res.json(withChips(saved));
+}));
 app.get('/api/projects/:id/candidates/:pin', wrap(async (req, res) => {
   const p = await projectOr404(req.params.id, req);
   const c = await projectCandidate(p, req.params.pin);
