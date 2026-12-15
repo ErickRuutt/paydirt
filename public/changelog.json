@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-14",
+    "title": "Filters no longer get cut off",
+    "status": "live",
+    "changes": [
+      {
+        "what": "In the Filters and Layers windows, each group now keeps its full height and the window scrolls. The Min and Max acres boxes fit side by side.",
+        "why": "When several groups were open the window squeezed them to fit, hiding options behind the next group, and the Max acres box ran off the edge."
+      }
+    ]
+  },
+  {
     "date": "2026-12-13",
     "title": "Open map: look around before there is a project",
     "status": "live",
